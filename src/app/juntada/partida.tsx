@@ -14,6 +14,8 @@ import { EmptyState } from '@/ui/components/EmptyState';
 import { Screen } from '@/ui/components/Screen';
 import { formatDate } from '@/ui/format';
 import { ClosedGetTogether } from '@/ui/get-togethers/ClosedGetTogether';
+import { BingoScorer } from '@/ui/games/BingoScorer';
+import { ChinChonScorer } from '@/ui/games/ChinChonScorer';
 import { FifaScorer } from '@/ui/games/FifaScorer';
 import { GeneralaScorer } from '@/ui/games/GeneralaScorer';
 import { GenericScorer } from '@/ui/games/GenericScorer';
@@ -108,7 +110,8 @@ const nameOf = (personId: string) => nameById.get(personId) ?? 'Persona eliminad
             </View>
           </View>
           <Text style={styles.meta}>
-            {formatDate(match.createdAt)} · {match.players.length} jugadores
+            {formatDate(match.createdAt)} ·{' '}
+            {match.players.length === 1 ? '1 jugador' : `${match.players.length} jugadores`}
           </Text>
           <Text style={styles.players}>
             {match.players.map((player) => nameOf(player.personId)).join(' · ')}
@@ -120,6 +123,8 @@ const nameOf = (personId: string) => nameById.get(personId) ?? 'Persona eliminad
         {match.game === 'skull-king' ? <SkullKingScorer key={match.id} match={match} nameOf={nameOf} onStatusChange={handleStatusChange} /> : null}
         {match.game === 'fifa' ? <FifaScorer key={match.id} match={match} nameOf={nameOf} onStatusChange={handleStatusChange} /> : null}
         {match.game === 'generic' ? <GenericScorer key={match.id} match={match} nameOf={nameOf} onStatusChange={handleStatusChange} /> : null}
+        {match.game === 'chin-chon' ? <ChinChonScorer key={match.id} match={match} nameOf={nameOf} onStatusChange={handleStatusChange} /> : null}
+        {match.game === 'bingo' ? <BingoScorer key={match.id} match={match} nameOf={nameOf} onStatusChange={handleStatusChange} /> : null}
       </ScrollView>
     </Screen>
   );

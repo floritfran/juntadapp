@@ -14,7 +14,11 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import { GAME_LABELS, Match, TrucoTeam } from '@/domain/games/game-types';
+import { bingoProgress } from '@/domain/games/bingo/bingo-scorer';
+import { chinChonTotals, chinChonWinners } from '@/domain/games/chin-chon/chin-chon-scorer';
 import { cupChampion, leagueStandings, nextPlayableGame } from '@/domain/games/fifa/fifa-scorer';
+import { getBingoCard } from '@/infrastructure/persistence/bingo-repository';
+import { listChinChonRounds } from '@/infrastructure/persistence/chin-chon-repository';
 import { getFifaTournament } from '@/infrastructure/persistence/fifa-repository';
 import { computeTrucoScore } from '@/domain/games/truco/truco-scorer';
 import { computeGeneralaTotals, generalaWinners } from '@/domain/games/generala/generala-scorer';
@@ -114,7 +118,7 @@ export function GamesSection({
       ListEmptyComponent={
         <EmptyState
           icon="game-controller-outline"
-          message="Elegí Truco, Generala, Skull King, FIFA o Juego genérico y cargá los jugadores para empezar."
+          message="Elegí Bingo, Chin Chon, FIFA, Generala, Juego genérico, Skull King o Truco y cargá los jugadores para empezar."
           title="Sin partidas todavía"
         />
       }
@@ -241,6 +245,36 @@ async function summarize(
       return `Ganó ${nameOf(totals[0].personId)} · ${line}`;
     }
     return totals.length > 0 && adjustments.length > 0 ? line : 'Sin puntos todavía';
+  }
+  if (match.game === 'chin-chon') {
+    const rounds = await listChinChonRounds(db, match.id);
+    const totals = chinChonTotals(
+      match.players.map((player) => player.personId),
+      rounds
+    );
+    const line = totals
+      .map((row) => `${nameOf(row.personId)} ${row.total}${row.eliminated ? ' (fuera)' : ''}`)
+      .join(' · ');
+    if (match.status === 'finished' && totals.length > 0) {
+      const winners = chinChonWinners(totals);
+      return `${winners.length > 1 ? 'Empataron' : 'Ganó'} ${winners
+        .map(nameOf)
+        .join(' y ')} · ${line}`;
+    }
+    return rounds.length > 0 ? line : 'Sin rondas todavía';
+  }
+  if (match.game === 'bingo') {
+    const card = await getBingoCard(db, match.id);
+    if (!card) return 'Cartón sin configurar';
+    const total = card.rows * card.cols;
+    const checkedCount = card.checked.filter(Boolean).length;
+    if (!card.saved) {
+      return `Cartón ${card.rows}×${card.cols} · ${total} casilleros · Sin guardar`;
+    }
+    const progress = bingoProgress(card);
+    if (progress.bingo) return `Bingo · ${checkedCount}/${total} casilleros`;
+    return `Cartón ${card.rows}×${card.cols} · ${checkedCount}/${total} tildados${progress.lines > 0 ? ' · Línea' : ''}`;
+
   }
   const entries = await listSkullKingEntries(db, match.id);
   const totals = skullKingTotals(entries);

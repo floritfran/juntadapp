@@ -214,6 +214,36 @@ ALTER TABLE expenses ADD COLUMN split_mode TEXT NOT NULL DEFAULT 'equal';
 ALTER TABLE expense_participants ADD COLUMN split_value INTEGER;
 `,
   },
+  {
+    version: 10,
+    sql: `
+CREATE TABLE chin_chon_rounds (
+  id TEXT PRIMARY KEY NOT NULL,
+  match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  round_number INTEGER NOT NULL,
+  person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  points INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  UNIQUE (match_id, round_number, person_id)
+);
+CREATE INDEX idx_chin_chon_rounds_match ON chin_chon_rounds(match_id);
+CREATE TABLE bingo_cards (
+  match_id TEXT PRIMARY KEY NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  rows INTEGER NOT NULL,
+  cols INTEGER NOT NULL,
+  saved INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE bingo_cells (
+  match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  value TEXT NOT NULL DEFAULT '',
+  checked INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (match_id, position)
+);
+CREATE INDEX idx_bingo_cells_match ON bingo_cells(match_id);
+`,
+  },
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {

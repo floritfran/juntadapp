@@ -39,6 +39,8 @@ Mobile app to organize meetups (juntadas): split expenses and keep track of boar
   - Generala: one play per player (the turn passes to the next player after each entry), standard Argentine sheet (upper bonus 35 at 63+, fixed lower values), tachar any box, editable entries
   - Skull King: 10 rounds of one card per player each (round N deals N cards), bid + tricks per player, automatic scoring (exact bid 0 = 10 x round, exact bid N = 20 x N, miss = -10 per unit, missed 0 bid = -10 x round), combat bonus presets and free +/- bonuses, round history with undo
   - FIFA: 1v1 tournament with manually entered goals, in Liga (round-robin with standings and automatic next fecha; configurable matches per opponent, infinite by default) or Copa (single elimination with byes, penalty winners for ties and automatic champion), with undo last match (clears cup advancement when the next round is still pending)
+  - Chin Chon: all players start at 0; each round adds its points (or −10 for the round winner), scores are shown from lowest to highest, anyone above 100 is out, and the match ends with the last player standing or the lowest score (you can finish early or keep playing with the remaining players)
+  - Bingo: one card per match owned by a single player; choose rows and columns (with the total cells shown), type every cell, save the card, then tap cells to mark them (background changes), edit the card at any time, and get a notice when the first horizontal line or the full bingo is completed
 
 ## Download (APK)
 
