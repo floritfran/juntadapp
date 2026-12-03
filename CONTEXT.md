@@ -90,9 +90,9 @@ State of each feature and the exact files that implement it. Start here to know 
 
 ### 5. Games / matches (complete)
 
-- Matches per juntada: Truco, Generala, Skull King, FIFA (Liga/Copa), Generic. Live scorer, history, multiple matches per game.
-- Domain (pure rules, unit-tested): `src/domain/games/game-types.ts` (`GameId`, `GAME_LABELS`, `Match`, `MatchPlayer`, `TrucoTeam(Size)`) + one folder per game (`truco/`, `generala/`, `skull-king/`, `fifa/`, `generic/`) with scorer + types.
-- Repos: shared `matches-repository.ts` (`matches` + `match_players`, HARD delete with cascade — no soft delete for games), one repo per game (`truco-repository.ts`, `generala-repository.ts`, `skull-king-repository.ts`, `fifa-repository.ts`, `generic-repository.ts`).
+- Matches per juntada: Truco, Generala, Skull King, FIFA (Liga/Copa), Generic, Chin Chon, Bingo. Live scorer, history, multiple matches per game.
+- Domain (pure rules, unit-tested): `src/domain/games/game-types.ts` (`GameId`, `GAME_LABELS`, `Match`, `MatchPlayer`, `TrucoTeam(Size)`) + one folder per game (`truco/`, `generala/`, `skull-king/`, `fifa/`, `generic/`, `chin-chon/`, `bingo/`) with scorer + types.
+- Repos: shared `matches-repository.ts` (`matches` + `match_players`, HARD delete with cascade — no soft delete for games), one repo per game (`truco-repository.ts`, `generala-repository.ts`, `skull-king-repository.ts`, `fifa-repository.ts`, `generic-repository.ts`, `chin-chon-repository.ts`, `bingo-repository.ts`).
 - UI: setup `src/app/juntada/juego-nuevo.tsx` (modal `?id=` + optional `?game=` preselect; player selection with SearchField), scorer dispatch `src/app/juntada/partida.tsx` (`?match=`; branches on `match.game`), scorer components `src/ui/games/{TrucoScorer,GeneralaScorer,SkullKingScorer,FifaScorer,GenericScorer}.tsx`, match list + delete `src/ui/games/GamesSection.tsx` (a `FlatList` with `header`/`footer` props, rendered by `[id].tsx` under Juegos and by the casual tab).
 - Rules live ONLY in domain; screens never compute scores (see Supported Games for the actual rules).
 - Match players/teams cannot be edited after creation (delete + re-create).
@@ -100,7 +100,7 @@ State of each feature and the exact files that implement it. Start here to know 
 ### 5b. Casual games / scorekeeper (complete)
 
 - A separate "Juegos" tab for casual scorekeeping: no juntada required. Behavior matches juntada games: a match is finished from the scorer and stays listed until the user deletes it with the trash icon (hard delete).
-- All existing games are supported (Truco, Generala, Skull King, FIFA, Generic).
+- All existing games are supported (Truco, Generala, Skull King, FIFA, Generic, Chin Chon, Bingo).
 - Player picker behavior differs by flow: from a juntada it lists ONLY that juntada's active participants (soft-deleted people are dropped from the pre-selection, and "Cargar desde un grupo" is hidden); the casual flow lists all active people, keeps groups, and allows creating a new person inline (auto-selected after creation, duplicate names rejected).
 - Implementation: a hidden get-together row (`CASUAL_GET_TOGETHER_ID = 'casual'`, migration v8) backs the matches so the existing repositories/scorers are reused unchanged. `listGetTogethers` excludes it.
 - UI:
@@ -144,13 +144,13 @@ src/app            - Expo Router screens (every file is a route)
 src/domain         - pure business logic
   /common/         - Money.ts (formatMoneyInt), text-search.ts (normalizeForSearch/matchesQuery/compareByName)
   /expenses/       - expense-calculator, expense-types, settlement-summary
-  /games/          - game-types + truco/ generala/ skull-king/ fifa/ generic/ (each: scorer + types)
+  /games/          - game-types + truco/ generala/ skull-king/ fifa/ generic/ chin-chon/ bingo/ (each: scorer + types)
    /get-togethers/  - get-together-types, get-together-edits (participant rewrite helpers), get-together-filters (name/month/participants)
   /groups/         - group-types
   /people/         - person-types
 src/infrastructure
   /persistence/    - migrations.ts + repositories: people, groups, get-togethers, expenses,
-                     settlements, matches, truco, generala, skull-king, fifa, generic
+                     settlements, matches, truco, generala, skull-king, fifa, generic, chin-chon, bingo
   /id.ts           - UUID generator
 src/ui
   /components/     - Button, Card, CheckRow, Chip, EmptyState, MonthPicker, Screen, SearchField, SectionTitle, TextField
@@ -173,10 +173,10 @@ CONTEXT.md         - this file; README.md - developer overview; diseño.md - ori
 - Balance (personId, net = paid - owes)
 - Transfer (from, to, amount)
 - Settlement (id, getTogetherId, fromId, toId, amountInt, timestamps, deletedAt)
-- Match (id, getTogetherId, game truco|generala|skull-king|fifa|generic, status active|finished, teamSize for truco, players snapshot with team, timestamps)
-- Game-specific: TrucoRound (team1Points, team2Points), GeneralaEntry (box, points, tachado), SkullKingRoundEntry (round, bid, tricks, bonus), FifaGame (round, slot, players, scores, penalty winner), GenericAdjustment (personId, points)
+- Match (id, getTogetherId, game truco|generala|skull-king|fifa|generic|chin-chon|bingo, status active|finished, teamSize for truco, players snapshot with team, timestamps)
+- Game-specific: TrucoRound (team1Points, team2Points), GeneralaEntry (box, points, tachado), SkullKingRoundEntry (round, bid, tricks, bonus), FifaGame (round, slot, players, scores, penalty winner), GenericAdjustment (personId, points), ChinChonRoundEntry (round, personId, points), BingoCard (rows, cols, cells, checked, saved)
 
-## Data Model (SQLite, migrations v1–v9)
+## Data Model (SQLite, migrations v1–v10)
 
 Timestamps are INTEGER epoch milliseconds. Soft deletes via `deleted_at` for money/people data; games are hard-deleted (cascade).
 
@@ -229,6 +229,12 @@ v9 (unequal splits):
 
 - `expenses.split_mode TEXT NOT NULL DEFAULT 'equal'` (`equal` | `exact` | `percentage`)
 - `expense_participants.split_value INTEGER NULL` (MoneyInt for `exact`, basis points `0..10000` for `percentage`; `NULL` for `equal`)
+
+v10 (Chin Chon + Bingo):
+
+- `chin_chon_rounds(id, match_id, round_number, person_id, points, created_at, UNIQUE(match_id, round_number, person_id))` + index on `match_id`
+- `bingo_cards(match_id PK, rows, cols, saved, created_at)` — `saved` is 0 while the card is being typed and 1 after the first save
+- `bingo_cells(match_id, position, value, checked, PK(match_id, position))` + index on `match_id`
 
 `position` preserves participant order (it decides who absorbs the equal split remainder and breaks percentage-rounding ties).
 
@@ -284,6 +290,8 @@ Greedy: repeatedly match the largest creditor with the largest debtor until clea
   - Copa: single elimination with automatic byes for non-power-of-two participant counts (standard seed order). Winners advance automatically to the next round; finals crown a champion and finish the match. Ties require a penalty winner.
   - Both modes always surface the next playable game and keep the full match history. The last saved result can be undone: goals are cleared and, in Copa, the winner is removed from the next bracket slot when that slot has not been played yet. Undoing a finished match reopens it. `src/domain/games/fifa/fifa-scorer.ts` holds pure rules; `fifa-repository.ts` persists rounds/bracket and advances cup winners.
 - Generic: free-form scorekeeper for any other game. Players add integer adjustments (non-zero); totals rank the players (sorted desc, ties share the lead). Used for games without dedicated rules.
+- Chin Chon: all players start at 0. Each round stores one entry per active player: either -10 (round winner) or a non-negative integer. Totals are shown lowest-to-highest; anyone above 100 is out. When a player crosses 100 the UI asks to finish the match or continue with the rest (eliminated players are skipped in later rounds). The match auto-finishes when one player remains; the winner is the last active player or, if finished early, the lowest active score. All-over-100 falls back to the lowest overall score.
+- Bingo: a single-card game with exactly ONE player (the card owner). Dimensions are chosen at creation (rows/cols 2-8, total cells shown); the card is typed in the scorer and saved before cells can be marked. Cells toggle on tap (success background). A notice is shown only the first time a horizontal row is completed; full-card bingo shows a different notice. The card can be re-edited and saved again; checked state is persisted per cell.
 
 ## Games Architecture
 
@@ -369,6 +377,8 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 - Skull King: only the last saved round can be undone; previous rounds cannot be edited
 - Skull King: matches saved before the "one card per round" rule change keep their stored bids; validation applies when saving new rounds
 - Truco: no automatic envido/flor/falta tracking, points per hand are entered manually
+- Chin Chon: no per-round editing; mistakes are fixed with "Deshacer" on the last round only
+- Bingo: one card per match, no number drawing/auto-call; the owner types the card and marks cells manually
 - Search text normalization is ASCII-combining-marks only (covers Spanish accents; other scripts not normalized)
 
 ## Future Features (prioritized)
@@ -409,7 +419,7 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 
 1. Domain: `src/domain/games/<game>/` with pure rules (scoring, rounds, win condition) + unit tests in `tests/domain/games/<game>/`.
 2. Persistence: migration `{ version: N + 1 }` adding a game table (shared `matches`/`match_players` already exist), then a repository with `db` as first argument.
-3. UI: scorer component in `src/ui/games/` + dispatch branch in `src/app/juntada/partida.tsx`; keep game logic out of the screen. Add the id to `GameId` + `GAME_LABELS` in `game-types.ts` and to the picker in `juntada/juego-nuevo.tsx`.
+3. UI: scorer component in `src/ui/games/` + dispatch branch in `src/app/juntada/partida.tsx`; keep game logic out of the screen. Add the id to `GameId` + `GAME_LABELS` in `game-types.ts` and to the picker in `src/ui/games/NewMatchForm.tsx`.
 
 ## Important Files
 
@@ -422,7 +432,7 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 - `diseño.md` - original product requirements (Spanish)
 - `src/domain/expenses/expense-calculator.ts` - splits, balances, transfers
 - `src/domain/common/text-search.ts` - search normalization + matchesQuery
-- `src/infrastructure/persistence/migrations.ts` - schema versions v1–v9 + `CASUAL_GET_TOGETHER_ID`
+- `src/infrastructure/persistence/migrations.ts` - schema versions v1–v10 + `CASUAL_GET_TOGETHER_ID`
 - `src/ui/games/NewMatchForm.tsx` - reusable match setup (juntada + casual flows)
 - `src/app/_layout.tsx` - root layout (SQLiteProvider + ThemeProvider + Stack)
 - `src/app/juntada/[id].tsx` - juntada detail (Liquidación + Gastos | Juegos, edit + delete header)
@@ -433,12 +443,12 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 
 - Phase 0 setup complete (Expo SDK 58, deps, jest via jest-expo, eslint, CI)
 - Expense domain + tests, settlements + debt minimization + share summary + "Saldar todo" bulk payments
-- SQLite schema/migrations v1–v5 + all repositories
+- SQLite schema/migrations v1–v10 + all repositories
 - Full UI: juntadas list/create/edit/detail, expenses create/edit/delete, payments, people/groups with inline edit, search everywhere
-- Games module: Truco, Generala, Skull King, FIFA (Liga infinita / Copa), Generic (domain + tests + repositories + scorers + match list)
+- Games module: Truco, Generala, Skull King, FIFA (Liga infinita / Copa), Generic, Chin Chon, Bingo (domain + tests + repositories + scorers + match list)
 - Casual games tab: play any game without a juntada; finish like juntadas and delete with the trash icon
 - Light/dark theme follows the device color scheme
-- All checks green: `npm test` (145 tests), `npm run lint`, `npm run typecheck`
+- All checks green: `npm test` (188 tests), `npm run lint`, `npm run typecheck`
 
 - Juntada edit: name + participants, prompts to rewrite existing expenses (blocked once a payment is registered), discard confirmation, domain tests for balance recalculation
 - Only expense payers are locked in the participant picker; debtors can be removed and a domain test covers the balance recalculation

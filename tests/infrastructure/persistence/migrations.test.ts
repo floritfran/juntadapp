@@ -11,6 +11,9 @@ import {
 } from '@/infrastructure/persistence/migrations';
 
 const EXPECTED_TABLES = [
+  'bingo_cards',
+  'bingo_cells',
+  'chin_chon_rounds',
   'expense_participants',
   'expenses',
   'fifa_games',
@@ -30,6 +33,8 @@ const EXPECTED_TABLES = [
 ];
 
 const EXPECTED_INDEXES = [
+  'idx_bingo_cells_match',
+  'idx_chin_chon_rounds_match',
   'idx_expenses_get_together',
   'idx_fifa_games_match',
   'idx_generic_adjustments_match',
@@ -80,12 +85,12 @@ function countCasualGetTogethers(sqlite: DatabaseSync): number {
 }
 
 describe('database migrations', () => {
-  it('migrates an empty database to version 9 with the full schema', async () => {
+  it('migrates an empty database to version 10 with the full schema', async () => {
     const { sqlite, db } = openMemoryDatabase();
 
     await migrateDatabase(db);
 
-    expect(userVersion(sqlite)).toBe(9);
+    expect(userVersion(sqlite)).toBe(10);
     expect(tableNames(sqlite)).toEqual(EXPECTED_TABLES);
     expect(indexNames(sqlite)).toEqual(EXPECTED_INDEXES);
 
@@ -122,7 +127,7 @@ describe('database migrations', () => {
     expect(casual).toEqual({ id: CASUAL_GET_TOGETHER_ID, name: 'Casual', status: 'closed' });
   });
 
-  it('upgrades a version 6 database incrementally to version 9', async () => {
+  it('upgrades a version 6 database incrementally to version 10', async () => {
     const { sqlite, db } = openMemoryDatabase();
 
     for (const migration of MIGRATIONS) {
@@ -137,9 +142,12 @@ describe('database migrations', () => {
 
     await migrateDatabase(db);
 
-    expect(userVersion(sqlite)).toBe(9);
+    expect(userVersion(sqlite)).toBe(10);
     expect(columnNames(sqlite, 'fifa_tournaments')).toContain('matches_per_opponent');
     expect(columnNames(sqlite, 'expenses')).toContain('split_mode');
+    expect(tableNames(sqlite)).toContain('chin_chon_rounds');
+    expect(tableNames(sqlite)).toContain('bingo_cards');
+    expect(tableNames(sqlite)).toContain('bingo_cells');
     expect(countCasualGetTogethers(sqlite)).toBe(1);
   });
 
@@ -149,7 +157,7 @@ describe('database migrations', () => {
     await migrateDatabase(db);
     await migrateDatabase(db);
 
-    expect(userVersion(sqlite)).toBe(9);
+    expect(userVersion(sqlite)).toBe(10);
     expect(countCasualGetTogethers(sqlite)).toBe(1);
   });
 });

@@ -5,9 +5,15 @@ import { useSQLiteContext } from 'expo-sqlite';
 
 import { matchesQuery } from '@/domain/common/text-search';
 import { GAME_LABELS, GameId, TrucoTeam, TrucoTeamSize } from '@/domain/games/game-types';
+import {
+  BINGO_DEFAULT_DIMENSION,
+  BINGO_MAX_DIMENSION,
+  BINGO_MIN_DIMENSION,
+} from '@/domain/games/bingo/bingo-types';
 import { FIFA_MODE_LABELS, FifaMode } from '@/domain/games/fifa/fifa-types';
 import { leagueTotalRounds } from '@/domain/games/fifa/fifa-scorer';
 import { validateTrucoTeamSetup } from '@/domain/games/truco/truco-scorer';
+import { createBingoCard } from '@/infrastructure/persistence/bingo-repository';
 import { createFifaTournament } from '@/infrastructure/persistence/fifa-repository';
 import { GroupWithMembers, listGroups } from '@/infrastructure/persistence/groups-repository';
 import { getGetTogether } from '@/infrastructure/persistence/get-togethers-repository';
@@ -25,9 +31,13 @@ import { SectionTitle } from '@/ui/components/SectionTitle';
 import { TextField } from '@/ui/components/TextField';
 import { fontSize, spacing, useColors, type Colors } from '@/ui/theme';
 
-const GAMES: GameId[] = ['truco', 'generala', 'skull-king', 'fifa', 'generic'];
+const GAMES: GameId[] = ['bingo', 'chin-chon', 'fifa', 'generala', 'generic', 'skull-king', 'truco'];
 const TEAM_SIZES: TrucoTeamSize[] = [1, 2, 3];
 const FIFA_MODES: FifaMode[] = ['league', 'cup'];
+const BINGO_DIMENSIONS = Array.from(
+  { length: BINGO_MAX_DIMENSION - BINGO_MIN_DIMENSION + 1 },
+  (_, index) => BINGO_MIN_DIMENSION + index
+);
 
 function defaultTeams(ids: string[], teamSize: TrucoTeamSize): Record<string, TrucoTeam> {
   const teams: Record<string, TrucoTeam> = {};
@@ -56,6 +66,8 @@ export function NewMatchForm({ targetGetTogetherId, prefillFromGetTogetherId, in
   const [teamSize, setTeamSize] = useState<TrucoTeamSize>(2);
   const [fifaMode, setFifaMode] = useState<FifaMode>('league');
   const [matchesPerOpponent, setMatchesPerOpponent] = useState<number | null>(null);
+  const [bingoRows, setBingoRows] = useState(BINGO_DEFAULT_DIMENSION);
+  const [bingoCols, setBingoCols] = useState(BINGO_DEFAULT_DIMENSION);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [teamByPerson, setTeamByPerson] = useState<Record<string, TrucoTeam>>({});
@@ -111,8 +123,19 @@ export function NewMatchForm({ targetGetTogetherId, prefillFromGetTogetherId, in
     setTeamByPerson(defaultTeams(ids, teamSize));
   };
 
+  const changeGame = (next: GameId) => {
+    setGame(next);
+    if (next === 'bingo' && selectedIds.length > 1) {
+      applySelection([selectedIds[0]]);
+    }
+  };
+
   const togglePerson = (personId: string) => {
     setSelectedGroupId(null);
+    if (game === 'bingo') {
+      applySelection(selectedIds.includes(personId) ? [] : [personId]);
+      return;
+    }
     applySelection(
       selectedIds.includes(personId)
         ? selectedIds.filter((id_) => id_ !== personId)
@@ -156,7 +179,7 @@ export function NewMatchForm({ targetGetTogetherId, prefillFromGetTogetherId, in
       const person = await createPerson(db, name);
       setNewPersonName('');
       setPeople(await listPeople(db));
-      applySelection([...selectedIds, person.id]);
+      applySelection(game === 'bingo' ? [person.id] : [...selectedIds, person.id]);
     } catch {
       Alert.alert('Error', 'No se pudo agregar la persona.');
     } finally {
@@ -190,6 +213,14 @@ export function NewMatchForm({ targetGetTogetherId, prefillFromGetTogetherId, in
       Alert.alert('Sin jugadores', 'El juego genérico necesita al menos 2 jugadores.');
       return;
     }
+    if (game === 'chin-chon' && selectedIds.length < 2) {
+      Alert.alert('Sin jugadores', 'El Chin Chon necesita al menos 2 jugadores.');
+      return;
+    }
+    if (game === 'bingo' && selectedIds.length !== 1) {
+      Alert.alert('Sin dueño', 'El Bingo se juega con un solo jugador: el dueño del cartón.');
+      return;
+    }
     if (game === 'truco') {
       try {
         validateTrucoTeamSetup(
@@ -221,6 +252,13 @@ export function NewMatchForm({ targetGetTogetherId, prefillFromGetTogetherId, in
           mode: fifaMode,
           playerIds: selectedIds,
           matchesPerOpponent: fifaMode === 'league' ? matchesPerOpponent : null,
+        });
+      }
+      if (game === 'bingo') {
+        await createBingoCard(db, {
+          matchId: match.id,
+          rows: bingoRows,
+          cols: bingoCols,
         });
       }
       router.replace({ pathname: '/juntada/partida', params: { match: match.id } });
@@ -288,7 +326,7 @@ export function NewMatchForm({ targetGetTogetherId, prefillFromGetTogetherId, in
                 <Chip
                   key={value}
                   label={GAME_LABELS[value]}
-                  onPress={() => setGame(value)}
+                  onPress={() => changeGame(value)}
                   selected={game === value}
                 />
               ))}
@@ -357,7 +395,41 @@ export function NewMatchForm({ targetGetTogetherId, prefillFromGetTogetherId, in
               </>
             ) : null}
 
-            {!isJuntada && groups.length > 0 ? (
+            {game === 'bingo' ? (
+              <>
+                <SectionTitle style={styles.section} title="Dimensiones del cartón" />
+                <Text style={styles.counter}>Filas</Text>
+                <View style={styles.chipsRow}>
+                  {BINGO_DIMENSIONS.map((value) => (
+                    <Chip
+                      key={`row-${value}`}
+                      label={String(value)}
+                      onPress={() => setBingoRows(value)}
+                      selected={bingoRows === value}
+                    />
+                  ))}
+                </View>
+                <Text style={styles.counter}>Columnas</Text>
+                <View style={styles.chipsRow}>
+                  {BINGO_DIMENSIONS.map((value) => (
+                    <Chip
+                      key={`col-${value}`}
+                      label={String(value)}
+                      onPress={() => setBingoCols(value)}
+                      selected={bingoCols === value}
+                    />
+                  ))}
+                </View>
+                <Text style={styles.bingoTotal}>
+                  {bingoRows} filas × {bingoCols} columnas = {bingoRows * bingoCols} casilleros en total.
+                </Text>
+                <Text style={styles.counter}>
+                  El Bingo se juega con un solo jugador: el dueño del cartón.
+                </Text>
+              </>
+            ) : null}
+
+            {!isJuntada && game !== 'bingo' && groups.length > 0 ? (
               <>
                 <SectionTitle style={styles.section} title="Cargar desde un grupo" />
                 <View style={styles.chipsRow}>
@@ -462,6 +534,12 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   counter: {
     color: colors.textMuted,
     fontSize: fontSize.sm,
+    marginTop: spacing.sm,
+  },
+  bingoTotal: {
+    color: colors.text,
+    fontSize: fontSize.md,
+    fontWeight: '600',
     marginTop: spacing.sm,
   },
   teamCounter: {

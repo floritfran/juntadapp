@@ -6,7 +6,14 @@ export type { PersonId } from '../people/person-types';
 
 export type MatchId = string;
 
-export type GameId = 'truco' | 'generala' | 'skull-king' | 'fifa' | 'generic';
+export type GameId =
+  | 'truco'
+  | 'generala'
+  | 'skull-king'
+  | 'fifa'
+  | 'generic'
+  | 'chin-chon'
+  | 'bingo';
 
 export const GAME_LABELS: Record<GameId, string> = {
   truco: 'Truco',
@@ -14,6 +21,8 @@ export const GAME_LABELS: Record<GameId, string> = {
   'skull-king': 'Skull King',
   fifa: 'FIFA',
   generic: 'Juego genérico',
+  'chin-chon': 'Chin Chon',
+  bingo: 'Bingo',
 };
 
 export type MatchStatus = 'active' | 'finished';
