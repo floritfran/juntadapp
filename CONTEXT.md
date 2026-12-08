@@ -50,7 +50,9 @@ State of each feature and the exact files that implement it. Start here to know 
 - Repos (`src/infrastructure/persistence`):
   - `people-repository.ts`: `createPerson`, `listPeople` (excludes soft-deleted; the options shown in pickers), `listAllPeople` (INCLUDES deleted; used only to display names of historical match players), `updatePerson`, `deletePerson` (soft).
   - `groups-repository.ts`: `createGroup` (group + members in a transaction), `listGroups` (with member names), `updateGroup` (rewrites `group_members` delete+reinsert with `position`; members soft-deleted in the people table are NOT shown as options but ARE kept in the group), `deleteGroup` (soft).
-- UI: `src/app/(tabs)/grupos.tsx` — people list (tap pencil to edit inline: an edit form appears at the top of the screen driven by local `editId` state; confirm before discarding edits), groups list with member checkbox picker, both lists filtered by the same `SearchField` query.
+- UI: `src/app/(tabs)/grupos.tsx` — two sub-tabs via an inline segmented control (Personas | Grupos), each with its own query state:
+  - Personas: new/edit-person field at the top (inline edit via pencil, driven by local `editId` state), a `SearchField` and the people list with edit/delete actions.
+  - Grupos: group list rendered as cards (name + member-count badge + member names) with its own `SearchField` by group name; a "+ Nuevo grupo" button opens the group form (name field, people picker with its own search, create/cancel). Tapping a group's pencil opens the same form in edit mode.
 - Gotchas: editing a group replaces the full member selection (checkboxes start pre-checked from current members); destructive deletes use `Alert.alert` confirmation.
 
 ### 2. Juntadas (create + list + detail + edit + close/reopen)
@@ -114,7 +116,7 @@ State of each feature and the exact files that implement it. Start here to know 
 - `src/ui/components/SearchField.tsx` wraps `TextField` with `icon="search"` + `autoCapitalize="none"` and an X button (`close-circle`) that clears the query when the field has text.
 - Filtering is IN-MEMORY via `matchesQuery(text, query)` from `src/domain/common/text-search.ts` (NFD normalize, strip combining marks, lowercase — case- and accent-insensitive; implemented ASCII-only with `codePointAt`, see Gotchas).
 - Filtering never mutates selection state; when the filtered list is empty show `EmptyState` ("No se encontraron personas").
-- Already applied in: juntadas list, grupos people list + group member checkboxes, nueva participants, juego-nuevo players, ExpenseForm payer/participants, SettlementForm from/to.
+- Already applied in: juntadas list, grupos people list + groups list + group member picker, nueva participants, juego-nuevo players, ExpenseForm payer/participants, SettlementForm from/to.
 
 ### 7. Theme (complete)
 

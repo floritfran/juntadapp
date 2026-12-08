@@ -3,8 +3,8 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Pressable,
-  SectionList,
   StyleSheet,
   Text,
   View,
@@ -39,57 +39,47 @@ import { SectionTitle } from '@/ui/components/SectionTitle';
 import { TextField } from '@/ui/components/TextField';
 import { fontSize, radius, spacing, useColors, type Colors } from '@/ui/theme';
 
-type GruposItem =
-  | { kind: 'person'; person: Person }
-  | { kind: 'group'; group: GroupWithMembers }
-  | { kind: 'member'; person: Person };
-
-interface GruposSection {
-  key: 'people' | 'groups' | 'members';
-  data: GruposItem[];
-}
+type GruposTab = 'people' | 'groups';
 
 export default function GruposScreen() {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const db = useSQLiteContext();
+  const [tab, setTab] = useState<GruposTab>('people');
   const [people, setPeople] = useState<Person[]>([]);
   const [groups, setGroups] = useState<GroupWithMembers[]>([]);
   const [ready, setReady] = useState(false);
   const [newPersonName, setNewPersonName] = useState('');
-  const [groupName, setGroupName] = useState('');
-  const [groupMemberIds, setGroupMemberIds] = useState<string[]>([]);
   const [savingPerson, setSavingPerson] = useState(false);
-  const [savingGroup, setSavingGroup] = useState(false);
   const [editingPersonId, setEditingPersonId] = useState<PersonId | null>(null);
   const [editingPersonName, setEditingPersonName] = useState('');
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [groupName, setGroupName] = useState('');
+  const [groupMemberIds, setGroupMemberIds] = useState<PersonId[]>([]);
+  const [savingGroup, setSavingGroup] = useState(false);
   const [editingGroupId, setEditingGroupId] = useState<GroupId | null>(null);
   const [editingGroupName, setEditingGroupName] = useState('');
   const [editingGroupMemberIds, setEditingGroupMemberIds] = useState<PersonId[]>([]);
   const [savingEdit, setSavingEdit] = useState(false);
   const [personQuery, setPersonQuery] = useState('');
+  const [memberQuery, setMemberQuery] = useState('');
+  const [groupQuery, setGroupQuery] = useState('');
+
+  const groupFormOpen = creatingGroup || editingGroupId !== null;
 
   const filteredPeople = useMemo(
     () => people.filter((person) => matchesQuery(person.name, personQuery)),
     [people, personQuery]
   );
 
-  const sections = useMemo<GruposSection[]>(
-    () => [
-      {
-        key: 'people',
-        data: filteredPeople.map((person) => ({ kind: 'person', person })),
-      },
-      {
-        key: 'groups',
-        data: groups.map((group) => ({ kind: 'group', group })),
-      },
-      {
-        key: 'members',
-        data: filteredPeople.map((person) => ({ kind: 'member', person })),
-      },
-    ],
-    [filteredPeople, groups]
+  const filteredMembers = useMemo(
+    () => people.filter((person) => matchesQuery(person.name, memberQuery)),
+    [people, memberQuery]
+  );
+
+  const filteredGroups = useMemo(
+    () => groups.filter((group) => matchesQuery(group.name, groupQuery)),
+    [groups, groupQuery]
   );
 
   const load = useCallback(async () => {
@@ -137,17 +127,33 @@ export default function GruposScreen() {
     setEditingGroupMemberIds([]);
   };
 
+  const cancelCreateGroup = () => {
+    setCreatingGroup(false);
+    setGroupName('');
+    setGroupMemberIds([]);
+  };
+
   const startEditPerson = (person: Person) => {
     cancelEditGroup();
+    cancelCreateGroup();
     setEditingPersonId(person.id);
     setEditingPersonName(person.name);
   };
 
+  const startCreateGroup = () => {
+    cancelEditGroup();
+    setCreatingGroup(true);
+    setGroupName('');
+    setGroupMemberIds([]);
+    setMemberQuery('');
+  };
+
   const startEditGroup = (group: GroupWithMembers) => {
-    cancelEditPerson();
+    cancelCreateGroup();
     setEditingGroupId(group.id);
     setEditingGroupName(group.name);
     setEditingGroupMemberIds([...group.memberIds]);
+    setMemberQuery('');
   };
 
   const confirmDeletePerson = (person: Person) =>
@@ -242,6 +248,7 @@ export default function GruposScreen() {
       await createGroup(db, { name, memberIds: groupMemberIds });
       setGroupName('');
       setGroupMemberIds([]);
+      setCreatingGroup(false);
       await load();
     } catch {
       Alert.alert('Error', 'No se pudo crear el grupo.');
@@ -283,9 +290,15 @@ export default function GruposScreen() {
   const renderGroup = (group: GroupWithMembers) => (
     <Card style={styles.groupCard}>
       <View style={styles.groupHeader}>
-        <Text numberOfLines={1} style={styles.groupName}>
-          {group.name}
-        </Text>
+        <View style={styles.groupNameWrap}>
+          <Text numberOfLines={1} style={styles.groupName}>
+            {group.name}
+          </Text>
+          <View style={styles.countBadge}>
+            <Ionicons color={colors.textMuted} name="people" size={13} />
+            <Text style={styles.countText}>{group.members.length}</Text>
+          </View>
+        </View>
         <View style={styles.rowIcons}>
           <Pressable hitSlop={8} onPress={() => startEditGroup(group)} style={styles.iconButton}>
             <Ionicons color={colors.primary} name="create-outline" size={20} />
@@ -307,35 +320,146 @@ export default function GruposScreen() {
     </Card>
   );
 
-  const renderItem = ({ item }: { item: GruposItem }) => {
-    if (item.kind === 'person') return renderPerson(item.person);
-    if (item.kind === 'group') return renderGroup(item.group);
-    return (
-      <CheckRow
-        checked={
-          editingGroupId
-            ? editingGroupMemberIds.includes(item.person.id)
-            : groupMemberIds.includes(item.person.id)
-        }
-        label={item.person.name}
-        onToggle={() =>
-          editingGroupId ? toggleEditingGroupMember(item.person.id) : toggleMember(item.person.id)
-        }
-      />
-    );
-  };
+  const renderTabBar = (
+    <View style={styles.segment}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setTab('people')}
+        style={[styles.segmentItem, tab === 'people' && styles.segmentItemActive]}
+      >
+        <Text style={[styles.segmentLabel, tab === 'people' && styles.segmentLabelActive]}>
+          Personas
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setTab('groups')}
+        style={[styles.segmentItem, tab === 'groups' && styles.segmentItemActive]}
+      >
+        <Text style={[styles.segmentLabel, tab === 'groups' && styles.segmentLabelActive]}>
+          Grupos
+        </Text>
+      </Pressable>
+    </View>
+  );
 
-  const renderSectionHeader = ({ section }: { section: GruposSection }) => {
-    if (section.key === 'groups') {
-      return <SectionTitle style={styles.section} title="Grupos" />;
-    }
-    if (section.key === 'members') {
-      return (
-        <>
-          <SectionTitle
-            style={styles.section}
-            title={editingGroupId ? 'Editar grupo' : 'Nuevo grupo'}
+  const renderPeopleTab = () => (
+    <FlatList
+      contentContainerStyle={styles.content}
+      data={filteredPeople}
+      keyExtractor={(person) => `person-${person.id}`}
+      keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
+      ListEmptyComponent={
+        people.length === 0 ? (
+          <EmptyState
+            icon="person-outline"
+            message="Cargá a tus amigos para poder usarlos en juntadas y grupos."
+            title="Sin personas"
           />
+        ) : (
+          <EmptyState
+            icon="search-outline"
+            message="Probá con otro nombre."
+            title="No se encontraron personas"
+          />
+        )
+      }
+      ListHeaderComponent={
+        <>
+          <TextField
+            autoCapitalize="words"
+            label={editingPersonId ? 'Nombre' : 'Nueva persona'}
+            onChangeText={editingPersonId ? setEditingPersonName : setNewPersonName}
+            onSubmitEditing={editingPersonId ? submitEditPerson : addPerson}
+            placeholder="Nombre"
+            returnKeyType="done"
+            value={editingPersonId ? editingPersonName : newPersonName}
+          />
+          {editingPersonId ? (
+            <>
+              <Button
+                disabled={!editingPersonName.trim()}
+                loading={savingEdit}
+                onPress={submitEditPerson}
+                style={styles.blockButton}
+                title="Guardar cambios"
+              />
+              <Button
+                disabled={savingEdit}
+                onPress={cancelEditPerson}
+                style={styles.blockButton}
+                title="Cancelar"
+                variant="secondary"
+              />
+            </>
+          ) : (
+            <Button
+              disabled={!newPersonName.trim() || savingPerson}
+              loading={savingPerson}
+              onPress={addPerson}
+              style={styles.blockButton}
+              title="Agregar persona"
+              variant="secondary"
+            />
+          )}
+          {people.length > 0 ? (
+            <SearchField onChangeText={setPersonQuery} value={personQuery} />
+          ) : null}
+        </>
+      }
+      renderItem={({ item }) => renderPerson(item)}
+      style={styles.list}
+    />
+  );
+
+  const renderGroupForm = () => (
+    <FlatList
+      contentContainerStyle={styles.content}
+      data={filteredMembers}
+      keyExtractor={(person) => `member-${person.id}`}
+      keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
+      ListFooterComponent={
+        editingGroupId ? (
+          <>
+            <Button
+              disabled={!editingGroupName.trim() || editingGroupMemberIds.length === 0}
+              loading={savingEdit}
+              onPress={submitEditGroup}
+              style={styles.blockButton}
+              title="Guardar cambios"
+            />
+            <Button
+              disabled={savingEdit}
+              onPress={cancelEditGroup}
+              style={styles.blockButton}
+              title="Cancelar"
+              variant="secondary"
+            />
+          </>
+        ) : (
+          <>
+            <Button
+              disabled={!groupName.trim() || groupMemberIds.length === 0}
+              loading={savingGroup}
+              onPress={submitGroup}
+              style={styles.blockButton}
+              title="Crear grupo"
+            />
+            <Button
+              disabled={savingGroup}
+              onPress={cancelCreateGroup}
+              style={styles.blockButton}
+              title="Cancelar"
+              variant="secondary"
+            />
+          </>
+        )
+      }
+      ListHeaderComponent={
+        <>
+          <SectionTitle title={editingGroupId ? 'Editar grupo' : 'Nuevo grupo'} />
           <TextField
             autoCapitalize="words"
             label="Nombre del grupo"
@@ -345,140 +469,87 @@ export default function GruposScreen() {
           />
           <Text style={styles.fieldLabel}>Integrantes</Text>
           {people.length === 0 ? (
-            <Text style={styles.hint}>Primero agregá personas arriba.</Text>
-          ) : filteredPeople.length === 0 ? (
-            <Text style={styles.hint}>No se encontraron personas.</Text>
-          ) : null}
+            <Text style={styles.hint}>Primero agregá personas en la pestaña Personas.</Text>
+          ) : (
+            <>
+              <SearchField
+                label="Buscar integrante"
+                onChangeText={setMemberQuery}
+                placeholder="Nombre del integrante"
+                value={memberQuery}
+              />
+              {filteredMembers.length === 0 ? (
+                <Text style={styles.hint}>No se encontraron personas.</Text>
+              ) : null}
+            </>
+          )}
         </>
-      );
-    }
-    return null;
-  };
+      }
+      renderItem={({ item }) => (
+        <CheckRow
+          checked={
+            editingGroupId
+              ? editingGroupMemberIds.includes(item.id)
+              : groupMemberIds.includes(item.id)
+          }
+          label={item.name}
+          onToggle={() =>
+            editingGroupId ? toggleEditingGroupMember(item.id) : toggleMember(item.id)
+          }
+        />
+      )}
+      style={styles.list}
+    />
+  );
 
-  const renderSectionFooter = ({ section }: { section: GruposSection }) => {
-    if (section.key === 'people') {
-      if (people.length === 0) {
-        return (
-          <EmptyState
-            icon="person-outline"
-            message="Cargá a tus amigos para poder usarlos en juntadas y grupos."
-            title="Sin personas"
-          />
-        );
-      }
-      if (filteredPeople.length === 0) {
-        return (
-          <EmptyState
-            icon="search-outline"
-            message="Probá con otro nombre."
-            title="No se encontraron personas"
-          />
-        );
-      }
-      return null;
-    }
-    if (section.key === 'groups') {
-      if (groups.length === 0) {
-        return (
-          <EmptyState
-            icon="people-outline"
-            message='Creá grupos frecuentes como "Los pibes" o "Fútbol" para cargarlos en un toque.'
-            title="Sin grupos"
-          />
-        );
-      }
-      return null;
-    }
-    return editingGroupId ? (
-      <>
-        <Button
-          disabled={!editingGroupName.trim() || editingGroupMemberIds.length === 0}
-          loading={savingEdit}
-          onPress={submitEditGroup}
-          style={styles.blockButton}
-          title="Guardar cambios"
-        />
-        <Button
-          disabled={savingEdit}
-          onPress={cancelEditGroup}
-          style={styles.blockButton}
-          title="Cancelar"
-          variant="secondary"
-        />
-      </>
-    ) : (
-      <Button
-        disabled={!groupName.trim() || groupMemberIds.length === 0}
-        loading={savingGroup}
-        onPress={submitGroup}
-        style={styles.blockButton}
-        title="Crear grupo"
+  const renderGroupsTab = () => {
+    if (groupFormOpen) return renderGroupForm();
+    return (
+      <FlatList
+        contentContainerStyle={styles.content}
+        data={filteredGroups}
+        keyExtractor={(group) => `group-${group.id}`}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          groups.length === 0 ? (
+            <EmptyState
+              icon="people-outline"
+              message='Creá grupos frecuentes como "Los pibes" o "Fútbol" para cargarlos en un toque.'
+              title="Sin grupos"
+            />
+          ) : (
+            <EmptyState
+              icon="search-outline"
+              message="Probá con otro nombre."
+              title="No se encontraron grupos"
+            />
+          )
+        }
+        ListHeaderComponent={
+          <>
+            {groups.length > 0 ? (
+              <SearchField
+                label="Buscar grupo"
+                onChangeText={setGroupQuery}
+                placeholder="Nombre del grupo"
+                value={groupQuery}
+              />
+            ) : null}
+            <Button onPress={startCreateGroup} title="+ Nuevo grupo" />
+            <View style={styles.groupsSpacer} />
+          </>
+        }
+        renderItem={({ item }) => renderGroup(item)}
+        style={styles.list}
       />
     );
   };
 
   return (
     <Screen bottomInset={false}>
-      <SectionList
-        contentContainerStyle={styles.content}
-        keyExtractor={(item) =>
-          item.kind === 'group'
-            ? `group-${item.group.id}`
-            : `${item.kind}-${item.person.id}`
-        }
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={
-          <>
-            <SectionTitle title="Personas" />
-            <TextField
-              autoCapitalize="words"
-              label={editingPersonId ? 'Nombre' : 'Nueva persona'}
-              onChangeText={editingPersonId ? setEditingPersonName : setNewPersonName}
-              onSubmitEditing={editingPersonId ? submitEditPerson : addPerson}
-              placeholder="Nombre"
-              returnKeyType="done"
-              value={editingPersonId ? editingPersonName : newPersonName}
-            />
-            {editingPersonId ? (
-              <>
-                <Button
-                  disabled={!editingPersonName.trim()}
-                  loading={savingEdit}
-                  onPress={submitEditPerson}
-                  style={styles.blockButton}
-                  title="Guardar cambios"
-                />
-                <Button
-                  disabled={savingEdit}
-                  onPress={cancelEditPerson}
-                  style={styles.blockButton}
-                  title="Cancelar"
-                  variant="secondary"
-                />
-              </>
-            ) : (
-              <Button
-                disabled={!newPersonName.trim() || savingPerson}
-                loading={savingPerson}
-                onPress={addPerson}
-                style={styles.blockButton}
-                title="Agregar persona"
-                variant="secondary"
-              />
-            )}
-            {people.length > 0 ? (
-              <SearchField onChangeText={setPersonQuery} value={personQuery} />
-            ) : null}
-          </>
-        }
-        renderItem={renderItem}
-        renderSectionFooter={renderSectionFooter}
-        renderSectionHeader={renderSectionHeader}
-        sections={sections}
-        stickySectionHeadersEnabled={false}
-        style={styles.list}
-      />
+      <View style={styles.tabBarWrapper}>{renderTabBar}</View>
+      {tab === 'people' ? renderPeopleTab() : renderGroupsTab()}
     </Screen>
   );
 }
@@ -496,11 +567,38 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     padding: spacing.lg,
     paddingBottom: 48,
   },
+  tabBarWrapper: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+  },
+  segment: {
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.md,
+    flexDirection: 'row',
+    padding: spacing.xs,
+  },
+  segmentItem: {
+    alignItems: 'center',
+    borderRadius: radius.sm,
+    flex: 1,
+    paddingVertical: spacing.md,
+  },
+  segmentItemActive: {
+    backgroundColor: colors.card,
+  },
+  segmentLabel: {
+    color: colors.textMuted,
+    fontSize: fontSize.md,
+    fontWeight: '600',
+  },
+  segmentLabelActive: {
+    color: colors.text,
+  },
   blockButton: {
     marginBottom: spacing.lg,
   },
-  section: {
-    marginTop: spacing.xl,
+  groupsSpacer: {
+    height: spacing.lg,
   },
   personRow: {
     alignItems: 'center',
@@ -538,12 +636,32 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
+  groupNameWrap: {
+    alignItems: 'center',
+    flex: 1,
+    flexDirection: 'row',
+    marginRight: spacing.sm,
+  },
   groupName: {
     color: colors.text,
-    flex: 1,
+    flexShrink: 1,
     fontSize: fontSize.lg,
     fontWeight: '700',
-    marginRight: spacing.sm,
+  },
+  countBadge: {
+    alignItems: 'center',
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.pill,
+    flexDirection: 'row',
+    gap: spacing.xs,
+    marginLeft: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+  },
+  countText: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    fontWeight: '600',
   },
   groupMembers: {
     color: colors.textMuted,
