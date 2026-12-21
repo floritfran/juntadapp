@@ -20,6 +20,7 @@ JuntadApp - Mobile app to organize meetups (juntadas). Focus: split expenses and
 - Expo SDK 58, React Native 0.88, TypeScript (strict)
 - Expo Router (file-based routing, typed routes enabled) - routes in `src/app`
 - expo-sqlite (`SQLiteProvider` + `onInit` migration hook), expo-crypto (UUIDs), expo-haptics (selection/light/success feedback), dayjs (dates)
+- `react-native-svg` (ruleta sectors/labels) + `react-native-reanimated` (spin animation)
 - Jest + jest-expo (`jest.config.js`, transform via babel-preset-expo). Do NOT switch to ts-jest: it was tried and broke on React Native imports; the jest-expo preset is the working setup.
 - ESLint with `eslint-config-expo`
 - CI: GitHub Actions (`.github/workflows/tests.yml`) runs `npm run typecheck`, `npm run lint`, `npm test` on every push/PR to `master`
@@ -122,6 +123,13 @@ State of each feature and the exact files that implement it. Start here to know 
 
 - See Theming section. Light/dark follows the device; no in-app toggle.
 
+### 8. Random picker / ruleta (complete, ephemeral)
+
+- Azar tab (`src/app/(tabs)/azar.tsx`): unlimited free-text options (duplicates rejected case-insensitively), spinning wheel and winner under a fixed pointer. A "Sacar a <ganador>" button removes the last winner from the options so you can spin again without it; it only shows while the winner is still in the list (hides if that option was deleted manually or by the button). Nothing is persisted: options and result are local React state only, reset on app restart; no SQLite tables or migrations involved.
+- Domain: `src/domain/random/wheel.ts` (`sliceAngleDegrees`, `pickWinnerIndex` with injectable RNG, `targetRotation` — always spins forward at least six turns and lands the chosen slice under the pointer). Tests in `tests/domain/random/wheel.test.ts`.
+- UI: `src/ui/random/Wheel.tsx` draws SVG slices + radial labels. Labels shrink with the slice arc width and are hidden (not overflowing into neighbours) when the sector is too narrow; text is truncated to the available radial length. The screen disables editing while spinning and fires `selectionHaptic` on add/remove/spin start and `successHaptic` when the spin finishes.
+- Deliberately NOT inside Juegos and NOT tied to a juntada: standalone tool, one tap away. Future: optional chips to load people/groups and the "fingers on screen" mode in the same tab.
+
 ## Theming
 
 - `src/ui/theme.tsx` holds the palettes (`lightColors`, `darkColors`), the `spacing`/`radius`/`fontSize` scales, and the theme context.
@@ -134,13 +142,13 @@ State of each feature and the exact files that implement it. Start here to know 
 
 ## Shared UI Components (reuse before creating new ones)
 
-`src/ui/components/`: `Button` (variants incl. danger), `TextField` (optional `icon` and `onClear` X button), `Card`, `CheckRow` (checkbox row), `Chip` (selectable, optional `loading`), `EmptyState` (icon + title + description), `MonthPicker` (any month/year), `Screen` (safe-area padded container), `SearchField`, `SectionTitle`. `src/ui/get-togethers/ClosedGetTogether.tsx` is the read-only notice used by mutation screens. Format helpers in `src/ui/format.ts` (delegates to domain money).
+`src/ui/components/`: `Button` (variants incl. danger), `TextField` (optional `icon` and `onClear` X button), `Card`, `CheckRow` (checkbox row), `Chip` (selectable, optional `loading`), `EmptyState` (icon + title + description), `MonthPicker` (any month/year), `Screen` (safe-area padded container), `SearchField`, `SectionTitle`. `src/ui/random/Wheel.tsx` (SVG ruleta + reanimated spin) is specific to the Azar tab. `src/ui/get-togethers/ClosedGetTogether.tsx` is the read-only notice used by mutation screens. Format helpers in `src/ui/format.ts` (delegates to domain money).
 
 ## Folder Structure
 
 ```
 src/app            - Expo Router screens (every file is a route)
-  /(tabs)/         - index (juntadas), juegos (casual scorekeeper), grupos (people+groups), _layout
+  /(tabs)/         - index (juntadas), juegos (casual scorekeeper), azar (ruleta), grupos (people+groups), _layout
   /juntada/        - nueva, editar, [id], gasto-nuevo, gasto-editar, pago-nuevo, juego-nuevo, partida
   /juegos/         - nueva (casual match setup, modal)
 src/domain         - pure business logic
@@ -150,6 +158,7 @@ src/domain         - pure business logic
    /get-togethers/  - get-together-types, get-together-edits (participant rewrite helpers), get-together-filters (name/month/participants)
   /groups/         - group-types
   /people/         - person-types
+  /random/         - wheel geometry + winner selection (pure)
 src/infrastructure
   /persistence/    - migrations.ts + repositories: people, groups, get-togethers, expenses,
                      settlements, matches, truco, generala, skull-king, fifa, generic, chin-chon, bingo
@@ -159,6 +168,7 @@ src/ui
   /expenses/       - ExpenseForm, SettlementForm (reusable forms)
    /get-togethers/  - GetTogetherForm (create + edit), useDiscardGuard, ClosedGetTogether
   /games/          - GamesSection + one scorer per game
+  /random/         - Wheel (SVG sectors + reanimated rotation)
   format.ts        - UI money/date formatting (delegates money to domain)
   theme.tsx        - palettes + scales + ThemeProvider
 tests/domain       - unit tests mirroring src/domain (common/, expenses/, get-togethers/, games/<game>/)
@@ -175,6 +185,7 @@ CONTEXT.md         - this file; README.md - developer overview; diseño.md - ori
 - Balance (personId, net = paid - owes)
 - Transfer (from, to, amount)
 - Settlement (id, getTogetherId, fromId, toId, amountInt, timestamps, deletedAt)
+- Ruleta options: plain in-memory strings only (no entity, no DB, unlimited per session)
 - Match (id, getTogetherId, game truco|generala|skull-king|fifa|generic|chin-chon|bingo, status active|finished, teamSize for truco, players snapshot with team, timestamps)
 - Game-specific: TrucoRound (team1Points, team2Points), GeneralaEntry (box, points, tachado), SkullKingRoundEntry (round, bid, tricks, bonus), FifaGame (round, slot, players, scores, penalty winner), GenericAdjustment (personId, points), ChinChonRoundEntry (round, personId, points), BingoCard (rows, cols, cells, checked, saved)
 
@@ -258,6 +269,7 @@ v10 (Chin Chon + Bingo):
 - A person who paid an active expense cannot be removed from the juntada; the edit form disables their checkbox and keeps them selected even when a group chip is applied. A person who only owes a share can be removed; rewriting existing expenses drops their share and recalculates balances.
 - Closing a juntada sets `status = 'closed'` and `closed_at = now`; reopening clears `closed_at` and restores `active`. Both bump `updated_at`, are confirmed in the UI and never touch the hidden casual row. A closed juntada is read-only; the hidden casual row is always `closed` but casual scorekeeping stays editable (guards exempt `CASUAL_GET_TOGETHER_ID`).
 - Casual matches belong to the hidden `casual` get-together; they finish and delete like any other match (no special discard flow)
+- Ruleta: the winner is drawn first (injectable RNG in `pickWinnerIndex`, default `Math.random`), then `targetRotation` aims the animation at that slice; the wheel only rotates forward, so consecutive spins accumulate and never jump backwards
 
 ## Expense Calculation
 
@@ -309,6 +321,7 @@ Greedy: repeatedly match the largest creditor with the largest debtor until clea
 (tabs)
 ├── index   - Juntadas (list + create button)
 ├── juegos  - Casual scorekeeper (in-progress matches + new match)
+├── azar    - Ruleta (ephemeral free-text random picker)
 └── grupos  - Personas y grupos
 Stack (root)
 ├── juntada/nueva        - create juntada (modal)
@@ -338,7 +351,7 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 
 ## Testing Strategy
 
-- Unit tests for domain logic in `tests/domain` mirroring `src/domain`, plus infrastructure tests (migrations) in `tests/infrastructure`. No component tests in v1.
+- Unit tests for domain logic in `tests/domain` mirroring `src/domain` (including `tests/domain/random/wheel.test.ts` for the roulette), plus infrastructure tests (migrations) in `tests/infrastructure`. No component tests in v1.
 - Every new algorithm (splits, balances, game rules, search normalization) must ship with tests.
 - Run: `npm test`. Config: `jest.config.js` (jest-expo preset; coverage excludes `src/ui`).
 - CI runs typecheck + lint + tests on PRs to master; keep them green.
@@ -381,6 +394,7 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 - Truco: no automatic envido/flor/falta tracking, points per hand are entered manually
 - Chin Chon: no per-round editing; mistakes are fixed with "Deshacer" on the last round only
 - Bingo: one card per match, no number drawing/auto-call; the owner types the card and marks cells manually
+- Ruleta labels disappear on very crowded wheels (sectors too narrow for readable text); full option names remain in the list and in the winner text. Nothing is saved (no presets, no history) and there is no people/group quick-load yet
 - Search text normalization is ASCII-combining-marks only (covers Spanish accents; other scripts not normalized)
 
 ## Future Features (prioritized)
@@ -390,6 +404,7 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 3. Unequal splits (percentages / exact amounts; touches expense-calculator + ExpenseForm)
 4. Extend WhatsApp summary with expenses detail and/or game results
 5. Backup export/import (local-first safety net)
+6. Azar tab: "fingers on screen" selection mode (issue #49) and optional chips to load people/groups into the ruleta
 
 ## Development Guidelines
 
@@ -434,6 +449,8 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 - `diseño.md` - original product requirements (Spanish)
 - `src/domain/expenses/expense-calculator.ts` - splits, balances, transfers
 - `src/domain/common/text-search.ts` - search normalization + matchesQuery
+- `src/domain/random/wheel.ts` - roulette winner + target rotation (pure, injectable RNG)
+- `src/ui/random/Wheel.tsx` - SVG ruleta with reanimated spin
 - `src/infrastructure/persistence/migrations.ts` - schema versions v1–v10 + `CASUAL_GET_TOGETHER_ID`
 - `src/ui/games/NewMatchForm.tsx` - reusable match setup (juntada + casual flows)
 - `src/app/_layout.tsx` - root layout (SQLiteProvider + ThemeProvider + Stack)
@@ -457,5 +474,6 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 - Juntada delete cascades to expenses, payments and every game table (infrastructure test in `tests/infrastructure/persistence/get-togethers-repository.test.ts`)
 - Close/reopen juntadas with status/closed_at repository functions, read-only detail screen and guards on every mutation screen; infrastructure tests cover the hidden casual row
 - Juntadas list search (name) + filters by any month/year and searchable participant list, with pure domain helpers and tests
+- Azar tab: ephemeral free-text ruleta (unlimited options, no persistence, remove-winner button) with pure winner/rotation domain logic + tests
 
 Next steps (see Future Features): date picker, then game statistics.
