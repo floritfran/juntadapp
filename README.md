@@ -8,6 +8,7 @@ Mobile app to organize meetups (juntadas): split expenses and keep track of boar
 - Expo Router (file-based navigation, typed routes)
 - expo-sqlite (local database with versioned migrations)
 - expo-crypto (UUIDs), dayjs (dates)
+- react-native-svg + react-native-reanimated (ephemeral ruleta picker)
 - Jest + jest-expo (babel-preset-expo transform; no ts-jest), ESLint (`eslint-config-expo`)
 - No state/form/schema library: forms use local React state and explicit validation (`zod` remains only transitively via the ESLint plugin, not in app code)
 
@@ -28,6 +29,7 @@ Mobile app to organize meetups (juntadas): split expenses and keep track of boar
 - Settlement: direct payments or debt minimization (default)
 - Share the settlement summary (total + pending transfers) as plain text to WhatsApp or any app
 - Juntadas list with date, participants, total spent and a "Cerrada" badge for closed ones
+- Ephemeral random picker (Azar tab): type any number of free-text options, spin a wheel to pick one and remove the last winner from the options to spin again; nothing is stored
 - Light/dark theme that follows the device color scheme
 - Haptic feedback on game actions (score, undo, finish) and other confirmations
 - Long lists and player pickers are virtualized (`FlatList`/`SectionList`) for smooth scrolling

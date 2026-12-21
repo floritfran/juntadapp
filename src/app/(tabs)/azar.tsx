@@ -1,0 +1,223 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Easing, runOnJS, useSharedValue, withTiming } from 'react-native-reanimated';
+
+import { pickWinnerIndex, targetRotation } from '@/domain/random/wheel';
+import { Button } from '@/ui/components/Button';
+import { Screen } from '@/ui/components/Screen';
+import { SectionTitle } from '@/ui/components/SectionTitle';
+import { TextField } from '@/ui/components/TextField';
+import { successHaptic, selectionHaptic } from '@/ui/haptics';
+import { Wheel } from '@/ui/random/Wheel';
+import { fontSize, radius, spacing, useColors, type Colors } from '@/ui/theme';
+
+const SPIN_DURATION = 4200;
+
+export default function AzarScreen() {
+  const colors = useColors();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { width } = useWindowDimensions();
+  const wheelSize = Math.min(width - spacing.xl * 2, 320);
+  const rotation = useSharedValue(0);
+  const [options, setOptions] = useState<string[]>([]);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const [spinning, setSpinning] = useState(false);
+
+  const addOption = () => {
+    const value = draft.trim();
+    if (value.length === 0) {
+      setError('Escribí una opción');
+      return;
+    }
+    if (options.some((option) => option.toLocaleLowerCase() === value.toLocaleLowerCase())) {
+      setError('Esa opción ya está');
+      return;
+    }
+    setOptions([...options, value]);
+    setDraft('');
+    setError(null);
+    selectionHaptic();
+  };
+
+  const removeOption = (index: number) => {
+    setOptions(options.filter((_, position) => position !== index));
+    setError(null);
+    selectionHaptic();
+  };
+
+  const removeWinner = () => {
+    if (result === null) {
+      return;
+    }
+    setOptions(options.filter((option) => option !== result));
+    selectionHaptic();
+  };
+
+  const onSpinFinished = useCallback((winner: string) => {
+    setResult(winner);
+    setSpinning(false);
+    successHaptic();
+  }, []);
+
+  const spin = () => {
+    if (spinning || options.length < 2) {
+      return;
+    }
+    const winnerIndex = pickWinnerIndex(options.length);
+    const winner = options[winnerIndex];
+    const nextRotation = targetRotation(rotation.value, winnerIndex, options.length);
+    setSpinning(true);
+    setResult(null);
+    selectionHaptic();
+    rotation.value = withTiming(
+      nextRotation,
+      { duration: SPIN_DURATION, easing: Easing.bezier(0.12, 0.8, 0.15, 1) },
+      (finished) => {
+        if (finished) {
+          runOnJS(onSpinFinished)(winner);
+        }
+      },
+    );
+  };
+
+  return (
+    <Screen bottomInset={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+      >
+        <Wheel options={options} rotation={rotation} size={wheelSize} />
+        <View style={styles.result}>
+          <Text style={styles.resultLabel}>Resultado</Text>
+          <Text style={[styles.resultValue, !result && styles.resultEmpty]}>
+            {result ?? 'Girá la ruleta'}
+          </Text>
+        </View>
+        {result !== null && options.includes(result) ? (
+          <Button
+            disabled={spinning}
+            onPress={removeWinner}
+            style={styles.removeWinner}
+            title={`Sacar a ${result}`}
+            variant="secondary"
+          />
+        ) : null}
+        <Button
+          disabled={options.length < 2}
+          loading={spinning}
+          onPress={spin}
+          title={spinning ? 'Girando…' : 'Girar ruleta'}
+        />
+        <SectionTitle title="Opciones" />
+        <TextField
+          error={error}
+          label="Nueva opción"
+          onChangeText={(text) => {
+            setDraft(text);
+            setError(null);
+          }}
+          onSubmitEditing={addOption}
+          placeholder="Escribí una persona o cualquier cosa"
+          returnKeyType="done"
+          value={draft}
+        />
+        <Button
+          disabled={draft.trim().length === 0 || spinning}
+          onPress={addOption}
+          title="Agregar opción"
+          variant="secondary"
+        />
+        <View style={styles.options}>
+          {options.map((option, index) => (
+            <Pressable
+              accessibilityLabel={`Quitar ${option}`}
+              accessibilityRole="button"
+              disabled={spinning}
+              key={`${index}-${option}`}
+              onPress={() => removeOption(index)}
+              style={({ pressed }) => [styles.option, pressed && styles.optionPressed]}
+            >
+              <Text style={styles.optionLabel} numberOfLines={1}>{option}</Text>
+              <Ionicons color={colors.textMuted} name="close" size={16} />
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.counter}>
+          {options.length} {options.length === 1 ? 'opción' : 'opciones'}
+        </Text>
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const makeStyles = (colors: Colors) => StyleSheet.create({
+  content: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl + 32,
+  },
+  removeWinner: {
+    marginBottom: spacing.sm,
+  },
+  result: {
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    marginBottom: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  resultLabel: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+  resultValue: {
+    color: colors.primary,
+    fontSize: fontSize.xl,
+    fontWeight: '700',
+    marginTop: spacing.xs,
+    textAlign: 'center',
+  },
+  resultEmpty: {
+    color: colors.textMuted,
+    fontStyle: 'italic',
+  },
+  options: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  option: {
+    alignItems: 'center',
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.pill,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    maxWidth: '100%',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  optionPressed: {
+    opacity: 0.7,
+  },
+  optionLabel: {
+    color: colors.primary,
+    fontSize: fontSize.md,
+    fontWeight: '600',
+    maxWidth: 240,
+  },
+  counter: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    marginTop: spacing.md,
+    textAlign: 'center',
+  },
+});

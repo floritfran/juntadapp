@@ -34,6 +34,15 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="azar"
+        options={{
+          title: 'Azar',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons color={typeof color === 'number' ? undefined : color ?? undefined} name="disc-outline" size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="grupos"
         options={{
           title: 'Grupos',
