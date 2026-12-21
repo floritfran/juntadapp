@@ -9,6 +9,7 @@ import { Screen } from '@/ui/components/Screen';
 import { SectionTitle } from '@/ui/components/SectionTitle';
 import { TextField } from '@/ui/components/TextField';
 import { successHaptic, selectionHaptic } from '@/ui/haptics';
+import { FingerPicker } from '@/ui/random/FingerPicker';
 import { Wheel } from '@/ui/random/Wheel';
 import { fontSize, radius, spacing, useColors, type Colors } from '@/ui/theme';
 
@@ -25,6 +26,7 @@ export default function AzarScreen() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [spinning, setSpinning] = useState(false);
+  const [mode, setMode] = useState<'ruleta' | 'dedos'>('ruleta');
 
   const addOption = () => {
     const value = draft.trim();
@@ -85,76 +87,121 @@ export default function AzarScreen() {
 
   return (
     <Screen bottomInset={false}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-      >
-        <Wheel options={options} rotation={rotation} size={wheelSize} />
-        <View style={styles.result}>
-          <Text style={styles.resultLabel}>Resultado</Text>
-          <Text style={[styles.resultValue, !result && styles.resultEmpty]}>
-            {result ?? 'Girá la ruleta'}
-          </Text>
-        </View>
-        {result !== null && options.includes(result) ? (
+      <View style={styles.modeSwitch}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setMode('ruleta')}
+          style={[styles.modeButton, mode === 'ruleta' && styles.modeButtonActive]}
+        >
+          <Text style={[styles.modeLabel, mode === 'ruleta' && styles.modeLabelActive]}>Ruleta</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setMode('dedos')}
+          style={[styles.modeButton, mode === 'dedos' && styles.modeButtonActive]}
+        >
+          <Text style={[styles.modeLabel, mode === 'dedos' && styles.modeLabelActive]}>Dedos</Text>
+        </Pressable>
+      </View>
+      {mode === 'ruleta' ? (
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+        >
+          <Wheel options={options} rotation={rotation} size={wheelSize} />
+          <View style={styles.result}>
+            <Text style={styles.resultLabel}>Resultado</Text>
+            <Text style={[styles.resultValue, !result && styles.resultEmpty]}>
+              {result ?? 'Girá la ruleta'}
+            </Text>
+          </View>
+          {result !== null && options.includes(result) ? (
+            <Button
+              disabled={spinning}
+              onPress={removeWinner}
+              style={styles.removeWinner}
+              title={`Sacar a ${result}`}
+              variant="secondary"
+            />
+          ) : null}
           <Button
-            disabled={spinning}
-            onPress={removeWinner}
-            style={styles.removeWinner}
-            title={`Sacar a ${result}`}
+            disabled={options.length < 2}
+            loading={spinning}
+            onPress={spin}
+            title={spinning ? 'Girando…' : 'Girar ruleta'}
+          />
+          <SectionTitle title="Opciones" />
+          <TextField
+            error={error}
+            label="Nueva opción"
+            onChangeText={(text) => {
+              setDraft(text);
+              setError(null);
+            }}
+            onSubmitEditing={addOption}
+            placeholder="Escribí una persona o cualquier cosa"
+            returnKeyType="done"
+            value={draft}
+          />
+          <Button
+            disabled={draft.trim().length === 0 || spinning}
+            onPress={addOption}
+            title="Agregar opción"
             variant="secondary"
           />
-        ) : null}
-        <Button
-          disabled={options.length < 2}
-          loading={spinning}
-          onPress={spin}
-          title={spinning ? 'Girando…' : 'Girar ruleta'}
-        />
-        <SectionTitle title="Opciones" />
-        <TextField
-          error={error}
-          label="Nueva opción"
-          onChangeText={(text) => {
-            setDraft(text);
-            setError(null);
-          }}
-          onSubmitEditing={addOption}
-          placeholder="Escribí una persona o cualquier cosa"
-          returnKeyType="done"
-          value={draft}
-        />
-        <Button
-          disabled={draft.trim().length === 0 || spinning}
-          onPress={addOption}
-          title="Agregar opción"
-          variant="secondary"
-        />
-        <View style={styles.options}>
-          {options.map((option, index) => (
-            <Pressable
-              accessibilityLabel={`Quitar ${option}`}
-              accessibilityRole="button"
-              disabled={spinning}
-              key={`${index}-${option}`}
-              onPress={() => removeOption(index)}
-              style={({ pressed }) => [styles.option, pressed && styles.optionPressed]}
-            >
-              <Text style={styles.optionLabel} numberOfLines={1}>{option}</Text>
-              <Ionicons color={colors.textMuted} name="close" size={16} />
-            </Pressable>
-          ))}
-        </View>
-        <Text style={styles.counter}>
-          {options.length} {options.length === 1 ? 'opción' : 'opciones'}
-        </Text>
-      </ScrollView>
+          <View style={styles.options}>
+            {options.map((option, index) => (
+              <Pressable
+                accessibilityLabel={`Quitar ${option}`}
+                accessibilityRole="button"
+                disabled={spinning}
+                key={`${index}-${option}`}
+                onPress={() => removeOption(index)}
+                style={({ pressed }) => [styles.option, pressed && styles.optionPressed]}
+              >
+                <Text style={styles.optionLabel} numberOfLines={1}>{option}</Text>
+                <Ionicons color={colors.textMuted} name="close" size={16} />
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.counter}>
+            {options.length} {options.length === 1 ? 'opción' : 'opciones'}
+          </Text>
+        </ScrollView>
+      ) : (
+        <FingerPicker />
+      )}
     </Screen>
   );
 }
 
 const makeStyles = (colors: Colors) => StyleSheet.create({
+  modeSwitch: {
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.md,
+    flexDirection: 'row',
+    margin: spacing.lg,
+    padding: spacing.xs,
+  },
+  modeButton: {
+    alignItems: 'center',
+    borderRadius: radius.sm,
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: 40,
+  },
+  modeButtonActive: {
+    backgroundColor: colors.card,
+  },
+  modeLabel: {
+    color: colors.textMuted,
+    fontSize: fontSize.md,
+    fontWeight: '600',
+  },
+  modeLabelActive: {
+    color: colors.primary,
+  },
   content: {
     padding: spacing.lg,
     paddingBottom: spacing.xxl + 32,
