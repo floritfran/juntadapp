@@ -16,6 +16,13 @@ export interface QuickLoadSources {
   getTogethers: QuickLoadSource[];
 }
 
+/** Short preview of a source's members, e.g. "Ana, Beto, Cami +2". */
+export function formatNamesPreview(names: readonly string[], max = 3): string {
+  const listed = names.slice(0, max).join(', ');
+  const remaining = names.length - Math.min(names.length, max);
+  return remaining > 0 ? `${listed} +${remaining}` : listed;
+}
+
 function nameKey(name: string): string {
   return name.trim().toLocaleLowerCase();
 }

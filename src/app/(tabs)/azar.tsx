@@ -68,6 +68,14 @@ export default function AzarScreen() {
     selectionHaptic();
   };
 
+  const clearAll = () => {
+    setOptions([]);
+    setDraft('');
+    setError(null);
+    setResult(null);
+    selectionHaptic();
+  };
+
   const onSpinFinished = useCallback((winner: string) => {
     setResult(winner);
     setSpinning(false);
@@ -136,6 +144,7 @@ export default function AzarScreen() {
             disabled={options.length < 2}
             loading={spinning}
             onPress={spin}
+            style={styles.spinButton}
             title={spinning ? 'Girando…' : 'Girar ruleta'}
           />
           <View style={styles.sectionHeader}>
@@ -182,9 +191,20 @@ export default function AzarScreen() {
               </Pressable>
             ))}
           </View>
-          <Text style={styles.counter}>
-            {options.length} {options.length === 1 ? 'opción' : 'opciones'}
-          </Text>
+          <View style={styles.counterRow}>
+            <Text style={styles.counter}>
+              {options.length} {options.length === 1 ? 'opción' : 'opciones'}
+            </Text>
+            {options.length > 0 ? (
+              <Button
+                disabled={spinning}
+                onPress={clearAll}
+                style={styles.clearButton}
+                title="Limpiar todo"
+                variant="secondary"
+              />
+            ) : null}
+          </View>
         </ScrollView>
       ) : mode === 'dedos' ? (
         <FingerPicker />
@@ -201,6 +221,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     borderRadius: radius.md,
     flexDirection: 'row',
     margin: spacing.lg,
+    marginBottom: spacing.xl,
     padding: spacing.xs,
   },
   modeButton: {
@@ -227,6 +248,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   removeWinner: {
     marginBottom: spacing.sm,
+  },
+  spinButton: {
+    marginBottom: spacing.xl,
   },
   result: {
     alignItems: 'center',
@@ -258,6 +282,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   sectionHeader: {
     alignItems: 'center',
     flexDirection: 'row',
+    gap: spacing.md,
     justifyContent: 'space-between',
     marginBottom: spacing.md,
   },
@@ -289,10 +314,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: '600',
     maxWidth: 240,
   },
+  counterRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+  },
   counter: {
     color: colors.textMuted,
     fontSize: fontSize.sm,
-    marginTop: spacing.md,
-    textAlign: 'center',
+  },
+  clearButton: {
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
   },
 });

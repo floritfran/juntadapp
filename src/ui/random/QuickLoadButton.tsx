@@ -13,8 +13,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { matchesQuery } from '@/domain/common/text-search';
 import {
   buildQuickLoadSources,
+  formatNamesPreview,
   mergeUniqueNames,
   type QuickLoadSource,
   type QuickLoadSources,
@@ -78,15 +80,13 @@ export function QuickLoadButton({ existing, onChange, disabled = false }: Props)
     close();
   };
 
-  const normalizedQuery = query.trim().toLocaleLowerCase();
   const sections = useMemo<Section[]>(() => {
-    const matches = (source: QuickLoadSource) =>
-      source.name.toLocaleLowerCase().includes(normalizedQuery);
+    const matches = (source: QuickLoadSource) => matchesQuery(source.name, query);
     return [
       { title: 'Grupos', data: sources.groups.filter(matches) },
       { title: 'Juntadas abiertas', data: sources.getTogethers.filter(matches) },
     ].filter((section) => section.data.length > 0);
-  }, [sources, normalizedQuery]);
+  }, [sources, query]);
 
   const hasSources = sources.groups.length > 0 || sources.getTogethers.length > 0;
 
@@ -163,7 +163,12 @@ export function QuickLoadButton({ existing, onChange, disabled = false }: Props)
                       name={item.kind === 'group' ? 'people-outline' : 'calendar-outline'}
                       size={20}
                     />
-                    <Text style={styles.rowTitle} numberOfLines={1}>{item.name}</Text>
+                    <View style={styles.rowBody}>
+                      <Text style={styles.rowTitle} numberOfLines={1}>{item.name}</Text>
+                      <Text style={styles.rowPreview} numberOfLines={1}>
+                        {formatNamesPreview(item.names)}
+                      </Text>
+                    </View>
                     <Text style={styles.rowCount}>
                       {item.names.length} {item.names.length === 1 ? 'persona' : 'personas'}
                     </Text>
@@ -257,11 +262,18 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   rowPressed: {
     opacity: 0.75,
   },
+  rowBody: {
+    flex: 1,
+    gap: spacing.xs,
+  },
   rowTitle: {
     color: colors.text,
-    flex: 1,
     fontSize: fontSize.md,
     fontWeight: '600',
+  },
+  rowPreview: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
   },
   rowCount: {
     backgroundColor: colors.surfaceAlt,
