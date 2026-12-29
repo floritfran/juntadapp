@@ -125,13 +125,14 @@ State of each feature and the exact files that implement it. Start here to know 
 
 ### 8. Random picker / Azar (complete, ephemeral)
 
-- Azar tab (`src/app/(tabs)/azar.tsx`) has a local `Ruleta | Dedos` switch; both modes are ephemeral and share no data with juntadas or SQLite.
+- Azar tab (`src/app/(tabs)/azar.tsx`) has a local `Ruleta | Dedos | Grupos` switch; all three modes are ephemeral and share no data with juntadas or SQLite.
 - Ruleta: unlimited free-text options (duplicates rejected case-insensitively), spinning wheel and winner under a fixed pointer. A "Sacar a <ganador>" button removes the last winner from the options so you can spin again without it; it only shows while the winner is still in the list (hides if that option was deleted manually or by the button).
 - Dedos: everyone touches the pad; a 5-second countdown starts with the first finger and more fingers can join. Active touches show same-size 88px circles at their points. A finger that lifts early is excluded; if none remain the round is cancelled/reset. The winner is drawn among the active fingers and shown as a fixed 112px circle (same color as the touch dots) at that finger's last position (no names/numbers); "Volver a elegir" resets. On selection a Reanimated flash paints the whole pad with that color and recedes into the winning circle (checkmark fades in as it settles).
-- Domain: `src/domain/random/wheel.ts` (`sliceAngleDegrees`, `pickWinnerIndex` with injectable RNG, `targetRotation` — always spins forward at least six turns and lands the chosen slice under the pointer) and `src/domain/random/fingers.ts` (`pickWinnerFinger` returns `null` for an empty list). Tests in `tests/domain/random/`.
-- UI: `src/ui/random/Wheel.tsx` draws SVG slices + radial labels. Labels shrink with the slice arc width and are hidden (not overflowing into neighbours) when the sector is too narrow; text is truncated to the available radial length. `src/ui/random/FingerPicker.tsx` tracks touches by `identifier` on a `pointerEvents="box-only"` pad, so coordinates stay relative to the pad and overlay dots never steal the touch; `src/ui/random/WinnerFlash.tsx` consumes the shared value (opacity overlay + shrinking circle + fading checkmark) so the mutation stays in the parent, matching the `Wheel` pattern. The ruleta screen fires `selectionHaptic` on add/remove/spin start, both modes fire `successHaptic` on a winner.
-- Nothing is persisted: options, result, active fingers and countdown are local React state/refs only, reset on app restart or when leaving the mode; no SQLite tables or migrations involved.
-- Deliberately NOT inside Juegos and NOT tied to a juntada: standalone tool, one tap away. Future: optional chips to load people/groups into the ruleta.
+- Grupos: unlimited free-text names (duplicates rejected case-insensitively, same chip list as ruleta) plus a group count of at least 2 and at most the number of names (typed with numeric keyboard or adjusted with +/- steppers); the count control stays disabled until at least 2 names are loaded, so no validation error is shown on entry. "Formar grupos" shuffles the names and splits them into balanced groups (sizes differ by at most 1; the first `names.length % groupCount` groups get one extra member); "Volver a generar" rerolls with the same names and count. Editing names or the count clears the displayed groups to avoid stale results.
+- Domain: `src/domain/random/wheel.ts` (`sliceAngleDegrees`, `pickWinnerIndex` with injectable RNG, `targetRotation` — always spins forward at least six turns and lands the chosen slice under the pointer), `src/domain/random/fingers.ts` (`pickWinnerFinger` returns `null` for an empty list) and `src/domain/random/groups.ts` (`canGenerateGroups`, `generateRandomGroups` — Fisher-Yates shuffle reusing `pickWinnerIndex`, balanced split, injectable RNG). Tests in `tests/domain/random/`.
+- UI: `src/ui/random/Wheel.tsx` draws SVG slices + radial labels. Labels shrink with the slice arc width and are hidden (not overflowing into neighbours) when the sector is too narrow; text is truncated to the available radial length. `src/ui/random/FingerPicker.tsx` tracks touches by `identifier` on a `pointerEvents="box-only"` pad, so coordinates stay relative to the pad and overlay dots never steal the touch; `src/ui/random/WinnerFlash.tsx` consumes the shared value (opacity overlay + shrinking circle + fading checkmark) so the mutation stays in the parent, matching the `Wheel` pattern. `src/ui/random/GroupMaker.tsx` renders the names/count form and the generated group cards with the reroll button. Ruleta fires `selectionHaptic` on add/remove/spin start and `successHaptic` on a winner; Dedos fires `successHaptic` on a winner; Grupos fires `selectionHaptic` on edits/generation and `successHaptic` when groups are formed.
+- Nothing is persisted: options, result, active fingers, countdown, group names and generated groups are local React state/refs only, reset on app restart or when leaving the mode; no SQLite tables or migrations involved.
+- Deliberately NOT inside Juegos and NOT tied to a juntada: standalone tool, one tap away. Future: optional chips to load people/groups into the ruleta (issue #53).
 
 ## Theming
 
@@ -151,7 +152,7 @@ State of each feature and the exact files that implement it. Start here to know 
 
 ```
 src/app            - Expo Router screens (every file is a route)
-  /(tabs)/         - index (juntadas), juegos (casual scorekeeper), azar (ruleta + dedos), grupos (people+groups), _layout
+  /(tabs)/         - index (juntadas), juegos (casual scorekeeper), azar (ruleta + dedos + grupos), grupos (people+groups), _layout
   /juntada/        - nueva, editar, [id], gasto-nuevo, gasto-editar, pago-nuevo, juego-nuevo, partida
   /juegos/         - nueva (casual match setup, modal)
 src/domain         - pure business logic
@@ -161,7 +162,7 @@ src/domain         - pure business logic
    /get-togethers/  - get-together-types, get-together-edits (participant rewrite helpers), get-together-filters (name/month/participants)
   /groups/         - group-types
   /people/         - person-types
-  /random/         - wheel geometry + winner selection (wheel and fingers, pure)
+  /random/         - wheel geometry + winner selection + balanced group generation (pure)
 src/infrastructure
   /persistence/    - migrations.ts + repositories: people, groups, get-togethers, expenses,
                      settlements, matches, truco, generala, skull-king, fifa, generic, chin-chon, bingo
@@ -171,7 +172,7 @@ src/ui
   /expenses/       - ExpenseForm, SettlementForm (reusable forms)
    /get-togethers/  - GetTogetherForm (create + edit), useDiscardGuard, ClosedGetTogether
   /games/          - GamesSection + one scorer per game
-  /random/         - Wheel (SVG sectors + reanimated rotation), FingerPicker (multitouch pad), WinnerFlash (selection animation)
+  /random/         - Wheel (SVG sectors + reanimated rotation), FingerPicker (multitouch pad), WinnerFlash (selection animation), GroupMaker (balanced random groups)
   format.ts        - UI money/date formatting (delegates money to domain)
   theme.tsx        - palettes + scales + ThemeProvider
 tests/domain       - unit tests mirroring src/domain (common/, expenses/, get-togethers/, games/<game>/)
@@ -188,7 +189,7 @@ CONTEXT.md         - this file; README.md - developer overview; diseño.md - ori
 - Balance (personId, net = paid - owes)
 - Transfer (from, to, amount)
 - Settlement (id, getTogetherId, fromId, toId, amountInt, timestamps, deletedAt)
-- Ruleta options: plain in-memory strings only (no entity, no DB, unlimited per session). Active fingers are also in-memory `{id, x, y}` records, never people or DB rows.
+- Ruleta options and Grupos names: plain in-memory strings only (no entity, no DB, unlimited per session). Active fingers are also in-memory `{id, x, y}` records, never people or DB rows.
 - Match (id, getTogetherId, game truco|generala|skull-king|fifa|generic|chin-chon|bingo, status active|finished, teamSize for truco, players snapshot with team, timestamps)
 - Game-specific: TrucoRound (team1Points, team2Points), GeneralaEntry (box, points, tachado), SkullKingRoundEntry (round, bid, tricks, bonus), FifaGame (round, slot, players, scores, penalty winner), GenericAdjustment (personId, points), ChinChonRoundEntry (round, personId, points), BingoCard (rows, cols, cells, checked, saved)
 
@@ -398,7 +399,7 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 - Truco: no automatic envido/flor/falta tracking, points per hand are entered manually
 - Chin Chon: no per-round editing; mistakes are fixed with "Deshacer" on the last round only
 - Bingo: one card per match, no number drawing/auto-call; the owner types the card and marks cells manually
-- Ruleta labels disappear on very crowded wheels (sectors too narrow for readable text); full option names remain in the list and in the winner text. Dedos mode has no names/numbers, only a circle on the winning touch. Nothing is saved (no presets, no history) and there is no people/group quick-load yet
+- Ruleta labels disappear on very crowded wheels (sectors too narrow for readable text); full option names remain in the list and in the winner text. Dedos mode has no names/numbers, only a circle on the winning touch. Grupos only accepts manually typed names (no saved people/groups quick-load yet). Nothing is saved (no presets, no history)
 - Search text normalization is ASCII-combining-marks only (covers Spanish accents; other scripts not normalized)
 
 ## Future Features (prioritized)
@@ -408,7 +409,7 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 3. Unequal splits (percentages / exact amounts; touches expense-calculator + ExpenseForm)
 4. Extend WhatsApp summary with expenses detail and/or game results
 5. Backup export/import (local-first safety net)
-6. Azar tab: optional chips to load people/groups into the ruleta
+6. Azar tab: optional chips to load people/groups into the ruleta and Grupos
 
 ## Development Guidelines
 
@@ -455,9 +456,11 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 - `src/domain/common/text-search.ts` - search normalization + matchesQuery
 - `src/domain/random/wheel.ts` - roulette winner + target rotation (pure, injectable RNG)
 - `src/domain/random/fingers.ts` - winner among active fingers (pure, reuses `pickWinnerIndex`)
+- `src/domain/random/groups.ts` - balanced random group generation (pure, injectable RNG)
 - `src/ui/random/Wheel.tsx` - SVG ruleta with reanimated spin
 - `src/ui/random/FingerPicker.tsx` - multitouch pad, 5s countdown and winner selection
 - `src/ui/random/WinnerFlash.tsx` - animated pad flash + shrinking winner circle
+- `src/ui/random/GroupMaker.tsx` - names/count form, generated group cards and reroll
 - `src/infrastructure/persistence/migrations.ts` - schema versions v1–v10 + `CASUAL_GET_TOGETHER_ID`
 - `src/ui/games/NewMatchForm.tsx` - reusable match setup (juntada + casual flows)
 - `src/app/_layout.tsx` - root layout (SQLiteProvider + ThemeProvider + Stack)
@@ -474,13 +477,13 @@ Typed routes are enabled: use template literals (`/juntada/${id}`) or the `route
 - Games module: Truco, Generala, Skull King, FIFA (Liga infinita / Copa), Generic, Chin Chon, Bingo (domain + tests + repositories + scorers + match list)
 - Casual games tab: play any game without a juntada; finish like juntadas and delete with the trash icon
 - Light/dark theme follows the device color scheme
-- All checks green: `npm test` (198 tests), `npm run lint`, `npm run typecheck`
+- All checks green: `npm test` (206 tests), `npm run lint`, `npm run typecheck`
 
 - Juntada edit: name + participants, prompts to rewrite existing expenses (blocked once a payment is registered), discard confirmation, domain tests for balance recalculation
 - Only expense payers are locked in the participant picker; debtors can be removed and a domain test covers the balance recalculation
 - Juntada delete cascades to expenses, payments and every game table (infrastructure test in `tests/infrastructure/persistence/get-togethers-repository.test.ts`)
 - Close/reopen juntadas with status/closed_at repository functions, read-only detail screen and guards on every mutation screen; infrastructure tests cover the hidden casual row
 - Juntadas list search (name) + filters by any month/year and searchable participant list, with pure domain helpers and tests
-- Azar tab: `Ruleta | Dedos` switch with ephemeral free-text ruleta (unlimited options, remove-winner button) and a 5-second fingers-on-screen picker; no persistence, pure winner logic for both modes + tests
+- Azar tab: `Ruleta | Dedos | Grupos` switch with ephemeral free-text ruleta (unlimited options, remove-winner button), a 5-second fingers-on-screen picker and balanced random group generation with reroll; no persistence, pure domain logic for all three modes + tests
 
 Next steps (see Future Features): date picker, then game statistics.
