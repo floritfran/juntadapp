@@ -36,9 +36,12 @@ export function GroupMaker() {
   const parsedCount = countText.length === 0 ? 0 : Number(countText);
   const groupCount = Number.isInteger(parsedCount) ? parsedCount : 0;
   const canGenerate = canGenerateGroups(names.length, groupCount);
+  const countDisabled = names.length < MIN_GROUP_COUNT;
 
   let countError: string | null = null;
-  if (countText.length === 0) {
+  if (countDisabled) {
+    countError = null;
+  } else if (countText.length === 0) {
     countError = 'Ingresá la cantidad de grupos';
   } else if (groupCount < MIN_GROUP_COUNT) {
     countError = `Se necesitan al menos ${MIN_GROUP_COUNT} grupos`;
@@ -75,11 +78,17 @@ export function GroupMaker() {
   };
 
   const changeCountText = (text: string) => {
+    if (countDisabled) {
+      return;
+    }
     setCountText(text.replace(/\D/g, ''));
     invalidateResults();
   };
 
   const stepCount = (delta: number) => {
+    if (countDisabled) {
+      return;
+    }
     const current = groupCount >= MIN_GROUP_COUNT ? groupCount : MIN_GROUP_COUNT;
     const max = Math.max(names.length, MIN_GROUP_COUNT);
     const next = Math.min(Math.max(current + delta, MIN_GROUP_COUNT), max);
@@ -105,9 +114,6 @@ export function GroupMaker() {
       keyboardShouldPersistTaps="handled"
       ref={scrollRef}
     >
-      <Text style={styles.intro}>
-        Cargá los nombres y elegí en cuántos grupos repartirlos al azar.
-      </Text>
       {groups !== null ? (
         <View style={styles.results}>
           <View style={styles.resultsHeader}>
@@ -173,30 +179,50 @@ export function GroupMaker() {
       <Text style={styles.counter}>
         {names.length} {names.length === 1 ? 'nombre' : 'nombres'}
       </Text>
-      <SectionTitle title="Cantidad de grupos" />
+      <SectionTitle
+        style={countDisabled && styles.disabled}
+        title="Cantidad de grupos"
+      />
       <View style={styles.countRow}>
         <Pressable
           accessibilityLabel="Menos grupos"
           accessibilityRole="button"
+          accessibilityState={{ disabled: countDisabled }}
+          disabled={countDisabled}
           onPress={() => stepCount(-1)}
-          style={({ pressed }) => [styles.stepButton, pressed && styles.stepButtonPressed]}
+          style={({ pressed }) => [
+            styles.stepButton,
+            countDisabled && styles.disabled,
+            pressed && !countDisabled && styles.stepButtonPressed,
+          ]}
         >
           <Ionicons color={colors.primary} name="remove" size={22} />
         </Pressable>
         <TextInput
           accessibilityLabel="Cantidad de grupos"
+          editable={!countDisabled}
           keyboardType="number-pad"
           maxLength={3}
           onChangeText={changeCountText}
-          style={[styles.countInput, countError && styles.countInputError]}
+          style={[
+            styles.countInput,
+            countDisabled && styles.disabled,
+            countError && styles.countInputError,
+          ]}
           textAlign="center"
           value={countText}
         />
         <Pressable
           accessibilityLabel="Más grupos"
           accessibilityRole="button"
+          accessibilityState={{ disabled: countDisabled }}
+          disabled={countDisabled}
           onPress={() => stepCount(1)}
-          style={({ pressed }) => [styles.stepButton, pressed && styles.stepButtonPressed]}
+          style={({ pressed }) => [
+            styles.stepButton,
+            countDisabled && styles.disabled,
+            pressed && !countDisabled && styles.stepButtonPressed,
+          ]}
         >
           <Ionicons color={colors.primary} name="add" size={22} />
         </Pressable>
@@ -217,10 +243,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     padding: spacing.lg,
     paddingBottom: spacing.xxl + 32,
   },
-  intro: {
-    color: colors.textMuted,
-    fontSize: fontSize.md,
-    marginBottom: spacing.lg,
+  disabled: {
+    opacity: 0.5,
   },
   results: {
     marginBottom: spacing.lg,
