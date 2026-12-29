@@ -10,10 +10,19 @@ import { SectionTitle } from '@/ui/components/SectionTitle';
 import { TextField } from '@/ui/components/TextField';
 import { successHaptic, selectionHaptic } from '@/ui/haptics';
 import { FingerPicker } from '@/ui/random/FingerPicker';
+import { GroupMaker } from '@/ui/random/GroupMaker';
 import { Wheel } from '@/ui/random/Wheel';
 import { fontSize, radius, spacing, useColors, type Colors } from '@/ui/theme';
 
 const SPIN_DURATION = 4200;
+
+type AzarMode = 'ruleta' | 'dedos' | 'grupos';
+
+const MODES: { id: AzarMode; label: string }[] = [
+  { id: 'ruleta', label: 'Ruleta' },
+  { id: 'dedos', label: 'Dedos' },
+  { id: 'grupos', label: 'Grupos' },
+];
 
 export default function AzarScreen() {
   const colors = useColors();
@@ -26,7 +35,7 @@ export default function AzarScreen() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [spinning, setSpinning] = useState(false);
-  const [mode, setMode] = useState<'ruleta' | 'dedos'>('ruleta');
+  const [mode, setMode] = useState<AzarMode>('ruleta');
 
   const addOption = () => {
     const value = draft.trim();
@@ -88,20 +97,17 @@ export default function AzarScreen() {
   return (
     <Screen bottomInset={false}>
       <View style={styles.modeSwitch}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setMode('ruleta')}
-          style={[styles.modeButton, mode === 'ruleta' && styles.modeButtonActive]}
-        >
-          <Text style={[styles.modeLabel, mode === 'ruleta' && styles.modeLabelActive]}>Ruleta</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setMode('dedos')}
-          style={[styles.modeButton, mode === 'dedos' && styles.modeButtonActive]}
-        >
-          <Text style={[styles.modeLabel, mode === 'dedos' && styles.modeLabelActive]}>Dedos</Text>
-        </Pressable>
+        {MODES.map(({ id, label }) => (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: mode === id }}
+            key={id}
+            onPress={() => setMode(id)}
+            style={[styles.modeButton, mode === id && styles.modeButtonActive]}
+          >
+            <Text style={[styles.modeLabel, mode === id && styles.modeLabelActive]}>{label}</Text>
+          </Pressable>
+        ))}
       </View>
       {mode === 'ruleta' ? (
         <ScrollView
@@ -169,8 +175,10 @@ export default function AzarScreen() {
             {options.length} {options.length === 1 ? 'opción' : 'opciones'}
           </Text>
         </ScrollView>
-      ) : (
+      ) : mode === 'dedos' ? (
         <FingerPicker />
+      ) : (
+        <GroupMaker />
       )}
     </Screen>
   );
