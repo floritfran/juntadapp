@@ -29,7 +29,7 @@ Mobile app to organize meetups (juntadas): split expenses and keep track of boar
 - Settlement: direct payments or debt minimization (default)
 - Share the settlement summary (total + pending transfers) as plain text to WhatsApp or any app
 - Juntadas list with date, participants, total spent and a "Cerrada" badge for closed ones
-- Ephemeral random picker (Azar tab): switch between a free-text spinning wheel (remove the last winner to spin again), a "fingers on screen" mode with a 5-second countdown, and a "Grupos" mode that splits typed names into balanced random groups (at least 2, with a "Volver a generar" reroll); nothing is stored
+- Ephemeral random picker (Azar tab): switch between a free-text spinning wheel (remove the last winner to spin again), a "fingers on screen" mode with a 5-second countdown, and a "Grupos" mode that splits typed names into balanced random groups (at least 2, with a "Volver a generar" reroll). Ruleta and Grupos offer a "Cargar rápido" modal to append people from saved groups or active juntadas without duplicates; Azar state is never stored
 - Light/dark theme that follows the device color scheme
 - Haptic feedback on game actions (score, undo, finish) and other confirmations
 - Long lists and player pickers are virtualized (`FlatList`/`SectionList`) for smooth scrolling
