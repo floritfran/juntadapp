@@ -22,6 +22,7 @@ import { SectionTitle } from '../components/SectionTitle';
 import { TextField } from '../components/TextField';
 import { selectionHaptic, successHaptic } from '../haptics';
 import { fontSize, radius, spacing, useColors, type Colors } from '../theme';
+import { QuickLoadButton } from './QuickLoadButton';
 
 export function GroupMaker() {
   const colors = useColors();
@@ -143,7 +144,17 @@ export function GroupMaker() {
           ))}
         </View>
       ) : null}
-      <SectionTitle title="Nombres" />
+      <View style={styles.sectionHeader}>
+        <SectionTitle style={styles.sectionTitle} title="Nombres" />
+        <QuickLoadButton
+          existing={names}
+          onChange={(loaded) => {
+            setNames(loaded);
+            setNameError(null);
+            invalidateResults();
+          }}
+        />
+      </View>
       <TextField
         error={nameError}
         label="Nuevo nombre"
@@ -245,6 +256,15 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   },
   disabled: {
     opacity: 0.5,
+  },
+  sectionHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  sectionTitle: {
+    marginBottom: 0,
   },
   results: {
     marginBottom: spacing.lg,

@@ -11,6 +11,7 @@ import { TextField } from '@/ui/components/TextField';
 import { successHaptic, selectionHaptic } from '@/ui/haptics';
 import { FingerPicker } from '@/ui/random/FingerPicker';
 import { GroupMaker } from '@/ui/random/GroupMaker';
+import { QuickLoadButton } from '@/ui/random/QuickLoadButton';
 import { Wheel } from '@/ui/random/Wheel';
 import { fontSize, radius, spacing, useColors, type Colors } from '@/ui/theme';
 
@@ -137,7 +138,17 @@ export default function AzarScreen() {
             onPress={spin}
             title={spinning ? 'Girando…' : 'Girar ruleta'}
           />
-          <SectionTitle title="Opciones" />
+          <View style={styles.sectionHeader}>
+            <SectionTitle style={styles.sectionTitle} title="Opciones" />
+            <QuickLoadButton
+              disabled={spinning}
+              existing={options}
+              onChange={(names) => {
+                setOptions(names);
+                setError(null);
+              }}
+            />
+          </View>
           <TextField
             error={error}
             label="Nueva opción"
@@ -243,6 +254,15 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   resultEmpty: {
     color: colors.textMuted,
     fontStyle: 'italic',
+  },
+  sectionHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  sectionTitle: {
+    marginBottom: 0,
   },
   options: {
     flexDirection: 'row',
