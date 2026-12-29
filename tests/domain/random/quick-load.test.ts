@@ -3,6 +3,7 @@ import type { Group } from '../../../src/domain/groups/group-types';
 import type { Person } from '../../../src/domain/people/person-types';
 import {
   buildQuickLoadSources,
+  formatNamesPreview,
   mergeUniqueNames,
 } from '../../../src/domain/random/quick-load';
 
@@ -42,6 +43,19 @@ describe('mergeUniqueNames', () => {
     expect(mergeUniqueNames(existing, incoming)).toEqual(['Ana', 'Beto']);
     expect(existing).toEqual(['Ana']);
     expect(incoming).toEqual(['  Beto  ']);
+  });
+});
+
+describe('formatNamesPreview', () => {
+  test('lists up to three names and summarizes the rest', () => {
+    expect(formatNamesPreview(['Ana', 'Beto', 'Cami', 'Dani', 'Eli'])).toBe('Ana, Beto, Cami +2');
+    expect(formatNamesPreview(['Ana', 'Beto', 'Cami'])).toBe('Ana, Beto, Cami');
+    expect(formatNamesPreview(['Ana', 'Beto'])).toBe('Ana, Beto');
+  });
+
+  test('supports a custom limit and empty lists', () => {
+    expect(formatNamesPreview(['Ana', 'Beto', 'Cami'], 2)).toBe('Ana, Beto +1');
+    expect(formatNamesPreview([])).toBe('');
   });
 });
 

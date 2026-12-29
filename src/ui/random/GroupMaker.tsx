@@ -98,6 +98,14 @@ export function GroupMaker() {
     selectionHaptic();
   };
 
+  const clearAll = () => {
+    setNames([]);
+    setDraft('');
+    setNameError(null);
+    invalidateResults();
+    selectionHaptic();
+  };
+
   const makeGroups = () => {
     if (!canGenerate) {
       return;
@@ -187,9 +195,19 @@ export function GroupMaker() {
           </Pressable>
         ))}
       </View>
-      <Text style={styles.counter}>
-        {names.length} {names.length === 1 ? 'nombre' : 'nombres'}
-      </Text>
+      <View style={styles.counterRow}>
+        <Text style={styles.counter}>
+          {names.length} {names.length === 1 ? 'nombre' : 'nombres'}
+        </Text>
+        {names.length > 0 ? (
+          <Button
+            onPress={clearAll}
+            style={styles.clearButton}
+            title="Limpiar todo"
+            variant="secondary"
+          />
+        ) : null}
+      </View>
       <SectionTitle
         style={countDisabled && styles.disabled}
         title="Cantidad de grupos"
@@ -260,6 +278,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   sectionHeader: {
     alignItems: 'center',
     flexDirection: 'row',
+    gap: spacing.md,
     justifyContent: 'space-between',
     marginBottom: spacing.md,
   },
@@ -333,11 +352,19 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     fontWeight: '600',
     maxWidth: 240,
   },
+  counterRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+  },
   counter: {
     color: colors.textMuted,
     fontSize: fontSize.sm,
-    marginTop: spacing.md,
-    textAlign: 'center',
+  },
+  clearButton: {
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
   },
   countRow: {
     alignItems: 'center',
